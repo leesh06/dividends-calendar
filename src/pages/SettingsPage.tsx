@@ -1,27 +1,47 @@
 import { useState, useCallback } from 'react';
 import { useAccountStore } from '../stores/accountStore';
 import { useCurrencyStore } from '../stores/currencyStore';
+import { useDataStore } from '../stores/dataStore';
 import { useExchangeRate } from '../hooks/useExchangeRate';
 import { addAccount, fetchDividends, updateQuotes, deleteAccount as deleteAccountApi, resetAll } from '../services/sheetsApi';
 import Card from '../components/common/Card';
 import Toggle from '../components/common/Toggle';
-import type { Broker, Currency } from '../types';
+import {
+  isTaxDeferredAccount,
+  TAX_DEFERRED_SETTING_PREFIX,
+  TAX_DEFERRED_ON,
+  TAX_DEFERRED_OFF,
+} from '../utils/tax';
+import type { Account, Broker, Currency } from '../types';
 
 const BROKER_OPTIONS: Broker[] = ['키움증권', '삼성증권'];
 const CURRENCY_OPTIONS: Currency[] = ['USD', 'KRW'];
+
+/** 마지막 데이터 갱신 시각 표시 (예: 12. 16. 오후 09:30) */
+function formatFetchedAt(iso: string): string {
+  return new Date(iso).toLocaleString('ko-KR', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export default function SettingsPage() {
   const { accounts, addAccount: addToStore, removeAccount, setAccounts } = useAccountStore();
   const { currentCurrency, toggleCurrency } = useCurrencyStore();
   const { rate, lastUpdated, refresh } = useExchangeRate();
+  const settings = useDataStore((s) => s.settings);
+  const lastFetchedAt = useDataStore((s) => s.lastFetchedAt);
+  const loadData = useDataStore((s) => s.load);
+  const setSetting = useDataStore((s) => s.setSetting);
+  const clearData = useDataStore((s) => s.clear);
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [newName, setNewName] = useState('');
   const [newBroker, setNewBroker] = useState<Broker>('키움증권');
   const [newCurrency, setNewCurrency] = useState<Currency>('USD');
-  const [gasUrl, setGasUrl] = useState(
-    import.meta.env.VITE_GAS_WEB_APP_URL || '',
-  );
+  const [accountError, setAccountError] = useState('');
   const [isSyncing, setIsSyncing] = useState(false);
   const [isFetchingDividends, setIsFetchingDividends] = useState(false);
   const [dividendMsg, setDividendMsg] = useState('');
@@ -33,6 +53,7 @@ export default function SettingsPage() {
 
   const handleAddAccount = useCallback(async () => {
     if (!newName.trim()) return;
+    setAccountError('');
     try {
       const account = await addAccount({
         accountName: newName.trim(),
@@ -44,33 +65,36 @@ export default function SettingsPage() {
       setNewName('');
       setShowAddForm(false);
     } catch {
-      // 오프라인 등 실패 시 로컬에만 추가
-      addToStore({
-        accountId: `acc_local_${Date.now()}`,
-        accountName: newName.trim(),
-        broker: newBroker,
-        currency: newCurrency,
-        isActive: true,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      });
-      setNewName('');
-      setShowAddForm(false);
+      // 시트에 저장 안 된 계좌를 화면에만 추가하면 캡처 저장 때 사라지므로 추가하지 않고 알림
+      setAccountError('계좌 추가 실패. 다시 시도해주세요.');
     }
   }, [newName, newBroker, newCurrency, addToStore]);
 
   const handleDeleteAccount = useCallback(async (accountId: string) => {
     setDeletingId(accountId);
+    setAccountError('');
     try {
       await deleteAccountApi(accountId);
       removeAccount(accountId);
+      loadData();
     } catch {
-      removeAccount(accountId);
+      setAccountError('계좌 삭제 실패. 다시 시도해주세요.');
     } finally {
       setDeletingId(null);
       setConfirmDeleteId(null);
     }
-  }, [removeAccount]);
+  }, [removeAccount, loadData]);
+
+  /** 연금·ISA 계좌 여부 전환 (배당 세금 계산에 사용) */
+  const handleToggleTaxDeferred = useCallback(async (account: Account) => {
+    const next = isTaxDeferredAccount(account, settings) ? TAX_DEFERRED_OFF : TAX_DEFERRED_ON;
+    setAccountError('');
+    try {
+      await setSetting(TAX_DEFERRED_SETTING_PREFIX + account.accountId, next);
+    } catch {
+      setAccountError('설정 저장 실패. 다시 시도해주세요.');
+    }
+  }, [settings, setSetting]);
 
   const handleResetAll = useCallback(async () => {
     setIsResetting(true);
@@ -78,6 +102,7 @@ export default function SettingsPage() {
     try {
       await resetAll();
       setAccounts([]);
+      clearData();
       setResetMsg('초기화 완료! 캡처 탭에서 새로 업로드하세요.');
     } catch {
       setResetMsg('초기화 실패. 다시 시도해주세요.');
@@ -85,16 +110,16 @@ export default function SettingsPage() {
       setIsResetting(false);
       setConfirmReset(false);
     }
-  }, [setAccounts]);
+  }, [setAccounts, clearData]);
 
   const handleSync = useCallback(async () => {
     setIsSyncing(true);
     try {
-      await refresh();
+      await Promise.all([refresh(), loadData()]);
     } finally {
       setIsSyncing(false);
     }
-  }, [refresh]);
+  }, [refresh, loadData]);
 
   const handleFetchDividends = useCallback(async () => {
     setIsFetchingDividends(true);
@@ -102,13 +127,14 @@ export default function SettingsPage() {
     try {
       await updateQuotes();
       await fetchDividends();
+      await loadData();
       setDividendMsg('배당 수집 완료! 홈 탭에서 확인하세요.');
     } catch {
       setDividendMsg('배당 수집 실패. 다시 시도해주세요.');
     } finally {
       setIsFetchingDividends(false);
     }
-  }, []);
+  }, [loadData]);
 
   return (
     <div className="px-4 py-5 space-y-4">
@@ -164,6 +190,8 @@ export default function SettingsPage() {
           </Card>
         )}
 
+        {accountError && <p className="text-xs text-red-400 mb-2">{accountError}</p>}
+
         {accounts.length === 0 ? (
           <Card className="!p-4 text-center">
             <p className="text-sm text-dark-text-muted">등록된 계좌가 없습니다</p>
@@ -205,8 +233,19 @@ export default function SettingsPage() {
                     </button>
                   )}
                 </div>
+                <div className="mt-2 pt-2 border-t border-dark-border/40 flex items-center justify-between">
+                  <span className="text-xs text-dark-text-muted">연금·ISA 계좌 (배당 세금 미적용)</span>
+                  <Toggle
+                    active={isTaxDeferredAccount(acc, settings)}
+                    onToggle={() => handleToggleTaxDeferred(acc)}
+                    size="sm"
+                  />
+                </div>
               </Card>
             ))}
+            <p className="text-[10px] text-dark-text-muted px-1">
+              연금·ISA 계좌는 분배금 입금 시 세금을 떼지 않는 것으로 계산하고, 나머지 계좌는 15.4%를 적용합니다.
+            </p>
           </div>
         )}
       </div>
@@ -280,7 +319,12 @@ export default function SettingsPage() {
             </p>
             {lastUpdated && (
               <p className="text-[10px] text-dark-text-muted mt-0.5">
-                마지막 갱신: {lastUpdated}
+                환율 갱신: {lastUpdated}
+              </p>
+            )}
+            {lastFetchedAt && (
+              <p className="text-[10px] text-dark-text-muted mt-0.5">
+                데이터 갱신: {formatFetchedAt(lastFetchedAt)}
               </p>
             )}
           </div>
@@ -316,20 +360,6 @@ export default function SettingsPage() {
             {isFetchingDividends ? '수집 중...' : '수집하기'}
           </button>
         </div>
-      </Card>
-
-      {/* GAS URL 설정 */}
-      <Card>
-        <p className="text-sm font-medium text-dark-text mb-2">GAS 웹앱 URL</p>
-        <input
-          value={gasUrl}
-          onChange={(e) => setGasUrl(e.target.value)}
-          placeholder="https://script.google.com/macros/s/..."
-          className="w-full bg-dark-bg text-dark-text text-xs rounded-lg px-3 py-2 border border-dark-border focus:border-accent outline-none"
-        />
-        <p className="text-[10px] text-dark-text-muted mt-1.5">
-          환경변수 VITE_GAS_WEB_APP_URL로 설정하거나 여기에 직접 입력하세요
-        </p>
       </Card>
 
       {/* 앱 정보 */}

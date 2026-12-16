@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { useAccountStore } from '../stores/accountStore';
+import { useDataStore } from '../stores/dataStore';
 import { parseCapture, upsertHoldings, addAccount, updateQuotes, fetchDividends } from '../services/sheetsApi';
 import type { CaptureResult } from '../services/sheetsApi';
 import type { Account } from '../types';
@@ -99,6 +100,13 @@ async function analyzeAll(images: string[], onProgress: (done: number) => void):
     onProgress(results.length);
   }
   return results;
+}
+
+/** 저장 직후 화면 데이터 갱신 → 백그라운드로 현재가·배당 수집 후 한 번 더 갱신 (실패해도 무시) */
+function syncAfterSave(): void {
+  const { load } = useDataStore.getState();
+  load();
+  Promise.allSettled([updateQuotes(), fetchDividends()]).then(() => load());
 }
 
 export default function CapturePage() {
@@ -203,9 +211,7 @@ export default function CapturePage() {
       }
 
       await upsertHoldings(selectedAccountId, mapped);
-      // 백그라운드로 현재가 + 배당 수집 (실패해도 무시)
-      updateQuotes().catch(() => {});
-      fetchDividends().catch(() => {});
+      syncAfterSave();
       setStatus('saved');
     } catch {
       setError('저장 실패. 다시 시도해주세요.');

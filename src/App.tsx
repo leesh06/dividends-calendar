@@ -6,34 +6,16 @@ import DashboardPage from './pages/DashboardPage';
 import CalendarPage from './pages/CalendarPage';
 import CapturePage from './pages/CapturePage';
 import SettingsPage from './pages/SettingsPage';
-import { getAll, updateQuotes } from './services/sheetsApi';
-import { useAccountStore } from './stores/accountStore';
-import { useAppStore } from './stores/appStore';
-import { GAS_WEB_APP_URL } from './utils/constants';
+import { useDataStore } from './stores/dataStore';
 
 export default function App() {
-  const setAccounts = useAccountStore((s) => s.setAccounts);
-  const { setLoading, setError } = useAppStore();
+  const load = useDataStore((s) => s.load);
+  const refreshQuotes = useDataStore((s) => s.refreshQuotes);
 
+  // 앱 실행 시 1회: 저장된 데이터를 먼저 보여준 채로 시트 데이터 갱신 → 이어서 현재가 갱신
   useEffect(() => {
-    if (!GAS_WEB_APP_URL) return;
-
-    setLoading(true);
-    getAll()
-      .then((data) => {
-        setAccounts(data.accounts);
-        // 백그라운드로 현재가 업데이트 (실패해도 무시)
-        if (data.holdings.length > 0) {
-          updateQuotes().catch(() => {});
-        }
-      })
-      .catch((err) => {
-        setError(err.message);
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  }, [setAccounts, setLoading, setError]);
+    load().then(refreshQuotes);
+  }, [load, refreshQuotes]);
 
   return (
     <div className="bg-dark-bg min-h-screen">

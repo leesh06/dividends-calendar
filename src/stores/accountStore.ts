@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { STORAGE_KEYS, loadJson, saveJson } from '../utils/storage';
 import type { Account } from '../types';
 
 interface AccountState {
@@ -18,11 +19,31 @@ interface AccountState {
   removeAccount: (accountId: string) => void;
 }
 
-export const useAccountStore = create<AccountState>((set) => ({
-  accounts: [],
-  selectedAccountIds: [],
+/** 선택 계좌를 기기에 저장하고 그대로 반환 */
+function rememberSelection(ids: string[]): string[] {
+  saveJson(STORAGE_KEYS.SELECTED_ACCOUNTS, ids);
+  return ids;
+}
 
-  setAccounts: (accounts) => set({ accounts }),
+/** 앱 실행 직후 바로 보여줄 마지막 계좌 목록 (dataStore와 같은 캐시를 읽음) */
+const cachedAccounts =
+  loadJson<{ accounts?: Account[] }>(STORAGE_KEYS.DATA)?.accounts ?? [];
+
+export const useAccountStore = create<AccountState>((set) => ({
+  accounts: cachedAccounts,
+  selectedAccountIds: loadJson<string[]>(STORAGE_KEYS.SELECTED_ACCOUNTS) ?? [],
+
+  setAccounts: (accounts) =>
+    set((state) => {
+      // 삭제된 계좌가 선택 목록에 남아 있으면 아무것도 안 보이게 되므로 정리
+      const validIds = new Set(accounts.map((a) => a.accountId));
+      const kept = state.selectedAccountIds.filter((id) => validIds.has(id));
+      const changed = kept.length !== state.selectedAccountIds.length;
+      return {
+        accounts,
+        selectedAccountIds: changed ? rememberSelection(kept) : state.selectedAccountIds,
+      };
+    }),
 
   toggleAccount: (accountId) =>
     set((state) => {
@@ -43,10 +64,10 @@ export const useAccountStore = create<AccountState>((set) => ({
         ids = [];
       }
 
-      return { selectedAccountIds: ids };
+      return { selectedAccountIds: rememberSelection(ids) };
     }),
 
-  selectAll: () => set({ selectedAccountIds: [] }),
+  selectAll: () => set({ selectedAccountIds: rememberSelection([]) }),
 
   addAccount: (account) =>
     set((state) => ({ accounts: [...state.accounts, account] })),
@@ -54,6 +75,8 @@ export const useAccountStore = create<AccountState>((set) => ({
   removeAccount: (accountId) =>
     set((state) => ({
       accounts: state.accounts.filter((a) => a.accountId !== accountId),
-      selectedAccountIds: state.selectedAccountIds.filter((id) => id !== accountId),
+      selectedAccountIds: rememberSelection(
+        state.selectedAccountIds.filter((id) => id !== accountId),
+      ),
     })),
 }));

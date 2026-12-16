@@ -24,6 +24,7 @@ export default function AccountSelector({ allHoldings, onAccountDeleted }: Accou
   const isAllSelected = selectedAccountIds.length === 0;
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // 보유종목이 있는 계좌만 필터 (전체 holdings 기준, 선택 상태와 무관하게)
   const accountsWithHoldings = useMemo(() => {
@@ -46,14 +47,14 @@ export default function AccountSelector({ allHoldings, onAccountDeleted }: Accou
   /** 계좌 삭제 */
   async function handleDelete(accountId: string) {
     setDeletingId(accountId);
+    setDeleteError(null);
     try {
       await deleteAccountApi(accountId);
       removeAccount(accountId);
       onAccountDeleted?.();
     } catch {
-      // 에러 무시 (GAS 새 배포 전이면 실패할 수 있음)
-      // 로컬 상태만 삭제
-      removeAccount(accountId);
+      // 시트에서 안 지워졌는데 화면에서만 지우면 다음 실행 때 되살아나므로 그대로 두고 알림
+      setDeleteError('계좌 삭제 실패. 다시 시도해주세요.');
     } finally {
       setDeletingId(null);
       setConfirmId(null);
@@ -79,6 +80,8 @@ export default function AccountSelector({ allHoldings, onAccountDeleted }: Accou
           </button>
         )}
       </div>
+
+      {deleteError && <p className="text-xs text-danger">{deleteError}</p>}
 
       {accountsWithHoldings.map((account) => {
         const active = isActive(account.accountId);

@@ -32,14 +32,15 @@ Google Sheets (DB) ←→ GAS (API 서버) ←→ React 앱 (Frontend)
 
 ### Frontend 구조
 - **pages/**: 4개 페이지 (Dashboard, Calendar, Capture, Settings)
-- **hooks/**: 데이터 페칭 + 로컬 필터링 패턴. `useHoldings`와 `useDividends`는 GAS에서 전체 데이터를 한 번 fetch하고 계좌 필터링은 클라이언트에서 처리
-- **stores/**: Zustand. `accountStore`(계좌 선택), `currencyStore`(KRW/USD 토글 + 환율)
+- **hooks/**: 스토어 데이터를 읽어 계좌 필터링·배당 계산만 담당 (직접 fetch 안 함). `useTaxRates`는 계좌별 세후 비율
+- **stores/**: Zustand. `dataStore`(보유종목·배당·설정을 앱 실행 시 `getAll` 1회로 받아 전 페이지 공유 + localStorage에 저장해 다음 실행 때 즉시 표시), `accountStore`(계좌 선택), `currencyStore`(KRW/USD 토글 + 환율)
 - **services/sheetsApi.ts**: GAS 통신 레이어. `gasGet`/`gasPost` 헬퍼 + `normalizeHoldings`/`normalizeDividends`로 데이터 정규화
 
 ### 배당 계산 핵심 로직 (dividendEstimator.ts)
 - **calcAnnualYield**: TTM(Trailing 12 Month) 세후(×0.846) 배당수익률. `allDividends`(전체 2년 이력) 기반
 - **generateEstimatedDividendsForYear**: 올해 데이터 없는 월은 작년 동월 기준 추정
 - **연간 배당금**: 지난 달은 확정(actual), 안 지난 달은 예상(estimated). 모두 세후 적용
+- **계좌별 세율 (utils/tax.ts)**: 연금·ISA 계좌는 세후 비율 1(입금 시 원천징수 없음), 나머지는 0.846. 계좌 이름(연금/퇴직/IRP/ISA)으로 추정하고 설정 탭 토글로 변경 → settings 시트 `taxDeferred_<accountId>`에 Y/N 저장
 
 ### GAS 파일 (gas/ - 로컬 기록용)
 - **Code.gs**: 웹앱 엔드포인트 (doGet/doPost), 환율/현재가 조회
@@ -69,5 +70,5 @@ VITE_GAS_WEB_APP_URL=https://script.google.com/macros/s/.../exec
 ## 알려진 한계
 - Yahoo Finance interval=1mo → exDate가 항상 월 1일, payDate는 실제에 근접
 - 같은 달 복수 배당(USHY 등) → 1건만 수집
-- 세율 일괄 15.4% (실제 자본이득 분배는 비과세일 수 있음)
+- 일반 계좌 세율 일괄 15.4% (실제 자본이득 분배는 비과세일 수 있음, 국내 상장 해외주식 ETF는 공시 분배금에 외국 세금이 이미 빠져 있어 과다 차감될 수 있음)
 - 연간 배당 오차 약 3~5%

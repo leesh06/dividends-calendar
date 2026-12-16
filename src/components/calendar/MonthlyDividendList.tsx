@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { useCurrency } from '../../hooks/useCurrency';
 import { formatCurrency } from '../../utils/formatters';
-import { AFTER_TAX_RATE } from '../../utils/constants';
 import Card from '../common/Card';
 import type { DividendEvent, Currency } from '../../types';
 
@@ -19,7 +18,7 @@ interface DayGroup {
     name: string;
     quantity: number;
     amount: number;
-    totalAmount: number;
+    netAmount: number;
     currency: Currency;
     status: 'actual' | 'estimated';
   }[];
@@ -49,7 +48,7 @@ export default function MonthlyDividendList({
           name: div.name,
           quantity: div.quantity,
           amount: div.amount,
-          totalAmount: div.totalAmount,
+          netAmount: div.netAmount,
           currency: div.currency,
           status: div.status,
         })),
@@ -64,7 +63,7 @@ export default function MonthlyDividendList({
   const monthlyTotal = useMemo(() => {
     return dayGroups.reduce((sum, group) => {
       return sum + group.items.reduce(
-        (s, item) => s + convert(item.totalAmount * AFTER_TAX_RATE, item.currency), 0,
+        (s, item) => s + convert(item.netAmount, item.currency), 0,
       );
     }, 0);
   }, [dayGroups, convert]);
@@ -86,7 +85,7 @@ export default function MonthlyDividendList({
             {month}월 예상 배당금
           </span>
           <span className="text-[10px] text-dark-text-muted bg-dark-surface px-2 py-0.5 rounded-full">
-            세금 15% 적용
+            세후
           </span>
         </div>
         <span className="text-base font-bold text-dark-text">
@@ -127,7 +126,7 @@ export default function MonthlyDividendList({
                 </div>
                 <p className="text-sm font-medium text-dark-text ml-3">
                   {formatCurrency(
-                    convert(item.totalAmount * AFTER_TAX_RATE, item.currency),
+                    convert(item.netAmount, item.currency),
                     currentCurrency,
                   )}
                 </p>

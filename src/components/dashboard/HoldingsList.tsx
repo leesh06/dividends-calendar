@@ -3,6 +3,8 @@ import { useCurrency } from '../../hooks/useCurrency';
 import { formatCurrency, formatNumber } from '../../utils/formatters';
 import type { Holding, Dividend, Currency } from '../../types';
 import { calcAnnualYield } from '../../utils/dividendEstimator';
+import { useTaxRates } from '../../hooks/useTaxRates';
+import { afterTaxRateOf } from '../../utils/tax';
 
 interface HoldingsListProps {
   holdings: Holding[];
@@ -33,15 +35,16 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
   const { format, convert } = useCurrency();
   const [sortMode, setSortMode] = useState<SortMode>('value');
   const [isExpanded, setIsExpanded] = useState(false);
+  const rates = useTaxRates();
 
   // 종목별 수익률 미리 계산 (정렬용)
   const yieldMap = useMemo(() => {
     const map = new Map<string, number>();
     holdings.forEach((h) => {
-      map.set(h.holdingId, calcAnnualYield(h, dividends));
+      map.set(h.holdingId, calcAnnualYield(h, dividends, afterTaxRateOf(rates, h.accountId)));
     });
     return map;
-  }, [holdings, dividends]);
+  }, [holdings, dividends, rates]);
 
   // 정렬 적용
   const sortedHoldings = useMemo(() => {

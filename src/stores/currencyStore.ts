@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { STORAGE_KEYS, loadJson, saveJson } from '../utils/storage';
 import type { Currency } from '../types';
 
 interface CurrencyState {
@@ -20,20 +21,48 @@ interface CurrencyState {
   setLoading: (isLoading: boolean) => void;
 }
 
-export const useCurrencyStore = create<CurrencyState>((set) => ({
-  currentCurrency: 'USD',
-  rate: 0,
-  lastUpdated: null,
+/** 기기에 저장하는 통화 관련 값 */
+interface SavedCurrency {
+  currentCurrency: Currency;
+  rate: number;
+  lastUpdated: string | null;
+}
+
+const DEFAULT_CURRENCY: Currency = 'USD';
+const saved = loadJson<SavedCurrency>(STORAGE_KEYS.CURRENCY);
+
+/** 표시 통화와 마지막 환율을 기기에 저장 (다음 실행 때 바로 사용) */
+function remember(state: CurrencyState): void {
+  const data: SavedCurrency = {
+    currentCurrency: state.currentCurrency,
+    rate: state.rate,
+    lastUpdated: state.lastUpdated,
+  };
+  saveJson(STORAGE_KEYS.CURRENCY, data);
+}
+
+export const useCurrencyStore = create<CurrencyState>((set, get) => ({
+  currentCurrency: saved?.currentCurrency ?? DEFAULT_CURRENCY,
+  rate: saved?.rate ?? 0,
+  lastUpdated: saved?.lastUpdated ?? null,
   isLoading: false,
 
-  toggleCurrency: () =>
+  toggleCurrency: () => {
     set((state) => ({
       currentCurrency: state.currentCurrency === 'KRW' ? 'USD' : 'KRW',
-    })),
+    }));
+    remember(get());
+  },
 
-  setCurrency: (currency) => set({ currentCurrency: currency }),
+  setCurrency: (currency) => {
+    set({ currentCurrency: currency });
+    remember(get());
+  },
 
-  setRate: (rate, lastUpdated) => set({ rate, lastUpdated }),
+  setRate: (rate, lastUpdated) => {
+    set({ rate, lastUpdated });
+    remember(get());
+  },
 
   setLoading: (isLoading) => set({ isLoading }),
 }));

@@ -16,8 +16,8 @@ export default defineConfig({
         description: '개인 배당 투자 캘린더',
         start_url: '/',
         display: 'standalone',
-        background_color: '#ffffff',
-        theme_color: '#2563eb',
+        background_color: '#0b0e1a',
+        theme_color: '#0b0e1a',
         orientation: 'portrait',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },

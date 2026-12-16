@@ -7,9 +7,3 @@ export type {
   DividendStatus,
   DividendSource,
 } from './dividend';
-export type {
-  OcrResult,
-  OcrLine,
-  ParsedHolding,
-  ParseResult,
-} from './ocr';

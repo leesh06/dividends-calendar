@@ -14,7 +14,10 @@ import HoldingsList from '../components/dashboard/HoldingsList';
 import Spinner from '../components/common/Spinner';
 import EmptyState from '../components/common/EmptyState';
 import { formatCurrency } from '../utils/formatters';
-import { MONTH_LABELS, AFTER_TAX_RATE } from '../utils/constants';
+import { MONTH_LABELS } from '../utils/constants';
+import { useTaxRates } from '../hooks/useTaxRates';
+import { buildNetQuantityMap } from '../utils/tax';
+import type { Currency, Dividend } from '../types';
 
 const MONTHS_IN_YEAR = 12;
 const PERCENT = 100;
@@ -24,6 +27,23 @@ const PORTFOLIO_COLORS = [
   '#06B6D4', '#F97316', '#EC4899', '#14B8A6', '#6366F1',
 ];
 
+/** 배당 목록의 세후 합계 (주당 배당금 × 세후 환산 수량, 표시 통화 기준) */
+function sumNetDividends(
+  list: Dividend[],
+  netQuantity: Map<string, number>,
+  convert: (amount: number, from: Currency) => number,
+): number {
+  return list.reduce(
+    (sum, d) => sum + convert(d.amount * (netQuantity.get(d.ticker) ?? 0), d.currency),
+    0,
+  );
+}
+
+/** exDate가 해당 월인지 */
+function isInMonth(d: Dividend, month: number): boolean {
+  return new Date(d.exDate).getMonth() + 1 === month;
+}
+
 export default function DashboardPage() {
   const { selectedAccountIds } = useAccountStore();
   const { currentCurrency, toggle, convert } = useCurrency();
@@ -32,12 +52,15 @@ export default function DashboardPage() {
   const now = new Date();
   const currentMonth = now.getMonth() + 1;
 
-  const { holdings, allHoldings: allHoldingsData, isLoading: holdingsLoading, refetch: refetchHoldings } = useHoldings(selectedAccountIds);
-  const { dividends, allDividends, isLoading: dividendsLoading } = useDividends(
-    selectedAccountIds, now, holdings,
-  );
+  const { holdings, allHoldings: allHoldingsData, isLoading, error, refetch } = useHoldings(selectedAccountIds);
+  const { dividends, allDividends } = useDividends(selectedAccountIds, now, holdings);
+  const rates = useTaxRates();
 
-  const isLoading = holdingsLoading || dividendsLoading;
+  /** 종목별 세후 환산 수량 (여러 계좌에 같은 종목이 있으면 합산, 계좌별 세율 반영) */
+  const netQuantity = useMemo(
+    () => buildNetQuantityMap(holdings, rates),
+    [holdings, rates],
+  );
 
   /** 총 자산 계산 */
   const totalAsset = useMemo(() => {
@@ -51,41 +74,28 @@ export default function DashboardPage() {
 
   /** 월별 차트 데이터 (주당배당금 × 보유수량) + 작년 동월 비교 */
   const monthlyData: MonthlyDividendData[] = useMemo(() => {
+    const lastYearActual = allDividends.filter(
+      (d) => new Date(d.exDate).getFullYear() === lastYear && d.status === 'actual',
+    );
     const result: MonthlyDividendData[] = [];
     for (let m = 1; m <= MONTHS_IN_YEAR; m++) {
-      let actual = 0;
-      let estimated = 0;
-      // 올해 배당
-      dividends.forEach((d) => {
-        const date = new Date(d.exDate);
-        if (date.getMonth() + 1 !== m) return;
-        const holding = holdings.find((h) => h.ticker === d.ticker);
-        const qty = holding ? holding.quantity : 0;
-        const amount = convert(d.amount * qty * AFTER_TAX_RATE, d.currency);
-        if (m <= currentMonth) {
-          actual += amount;
-        } else {
-          estimated += amount;
-        }
+      const thisYear = sumNetDividends(
+        dividends.filter((d) => isInMonth(d, m)), netQuantity, convert,
+      );
+      // 지난 달은 확정, 안 지난 달은 예상으로 표시
+      const isPast = m <= currentMonth;
+      result.push({
+        month: m,
+        actual: isPast ? thisYear : 0,
+        estimated: isPast ? 0 : thisYear,
+        // 작년 동월 배당 (현재 보유수량 기준)
+        lastYear: sumNetDividends(
+          lastYearActual.filter((d) => isInMonth(d, m)), netQuantity, convert,
+        ),
       });
-      // 작년 동월 배당 (현재 보유수량 기준)
-      let lastYearAmount = 0;
-      allDividends
-        .filter((d) => {
-          const date = new Date(d.exDate);
-          return date.getFullYear() === lastYear
-            && date.getMonth() + 1 === m
-            && d.status === 'actual';
-        })
-        .forEach((d) => {
-          const holding = holdings.find((h) => h.ticker === d.ticker);
-          const qty = holding ? holding.quantity : 0;
-          lastYearAmount += convert(d.amount * qty * AFTER_TAX_RATE, d.currency);
-        });
-      result.push({ month: m, actual, estimated, lastYear: lastYearAmount });
     }
     return result;
-  }, [dividends, allDividends, holdings, convert, currentMonth, lastYear]);
+  }, [dividends, allDividends, netQuantity, convert, currentMonth, lastYear]);
 
   /** 연간 배당금 합계 (월별 차트와 동일 데이터 사용) */
   const annualDividend = useMemo(() => {
@@ -120,6 +130,21 @@ export default function DashboardPage() {
     );
   }
 
+  // 데이터를 한 번도 못 받았는데 실패한 경우: "종목 없음"으로 오해하지 않도록 따로 안내
+  if (error && allHoldingsData.length === 0) {
+    return (
+      <div className="px-4 py-5">
+        <EmptyState title="데이터를 불러오지 못했습니다" description={error} />
+        <button
+          onClick={refetch}
+          className="w-full py-2.5 rounded-xl bg-accent text-white text-sm font-medium"
+        >
+          다시 시도
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="px-4 py-5 space-y-5">
       {/* 헤더: 총 자산 + 환율 토글 */}
@@ -148,7 +173,7 @@ export default function DashboardPage() {
       </div>
 
       {/* 계좌 선택 */}
-      <AccountSelector allHoldings={allHoldingsData} onAccountDeleted={refetchHoldings} />
+      <AccountSelector allHoldings={allHoldingsData} onAccountDeleted={refetch} />
 
       {/* 배당 요약 */}
       <SummaryCard

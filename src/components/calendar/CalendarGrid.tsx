@@ -81,11 +81,11 @@ export default function CalendarGrid({
     return result;
   }, [year, month, today]);
 
-  /** 이벤트의 총 금액 계산 (현재 통화 기준) */
+  /** 이벤트의 세후 총 금액 계산 (현재 통화 기준, 아래 목록과 같은 기준) */
   function getEventTotal(event?: DividendEvent): number {
     if (!event) return 0;
     return event.dividends.reduce(
-      (sum, d) => sum + convert(d.totalAmount, d.currency), 0,
+      (sum, d) => sum + convert(d.netAmount, d.currency), 0,
     );
   }
 

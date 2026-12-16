@@ -37,7 +37,10 @@ export interface DividendEventItem {
   ticker: string;
   name: string;
   amount: number;
+  /** 세전 합계 (주당 배당금 × 수량) */
   totalAmount: number;
+  /** 세후 합계 (계좌별 세율 반영) */
+  netAmount: number;
   quantity: number;
   currency: Currency;
   status: DividendStatus;

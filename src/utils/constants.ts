@@ -13,12 +13,6 @@ export const STATUS_OPACITY = {
   estimated: 0.5,
 } as const;
 
-/** 캐시 만료 시간 (밀리초) */
-export const CACHE_TTL = {
-  EXCHANGE_RATE: 60 * 60 * 1000,
-  SHEETS_DATA: 30 * 60 * 1000,
-} as const;
-
 /** 하단 네비게이션 탭 정보 */
 export const NAV_TABS = [
   { path: '/', label: '홈', icon: 'home' },
@@ -27,20 +21,8 @@ export const NAV_TABS = [
   { path: '/settings', label: '설정', icon: 'settings' },
 ] as const;
 
-/** 기본 설정값 */
-export const DEFAULT_SETTINGS = {
-  defaultCurrency: 'KRW',
-  theme: 'light',
-} as const;
-
 /** 세후 배당 비율 (15.4% 세금) */
 export const AFTER_TAX_RATE = 0.846;
-
-/** OCR 신뢰도 임계값 */
-export const OCR_CONFIDENCE = {
-  HIGH: 80,
-  MEDIUM: 50,
-} as const;
 
 /** 요일 라벨 */
 export const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'] as const;

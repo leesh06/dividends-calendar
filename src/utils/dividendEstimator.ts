@@ -1,4 +1,4 @@
-import type { Dividend, DividendEventItem, Holding } from '../types';
+import type { Dividend, Holding } from '../types';
 import { AFTER_TAX_RATE } from './constants';
 
 const MONTHS_IN_YEAR = 12;
@@ -29,12 +29,14 @@ export function estimateDividend(
   return 0;
 }
 
-/** 연간 배당 수익률 계산 (세후, 15.4% 원천징수 반영)
+/** 연간 배당 수익률 계산 (세후)
  * TTM 방식: 올해 각 월에 확정 배당이 있으면 사용, 없으면 작년 동월로 보완
+ * @param afterTaxRate 세후 비율 (일반 계좌 0.846, 연금·ISA 계좌 1)
  */
 export function calcAnnualYield(
   holding: Holding,
   dividends: Dividend[],
+  afterTaxRate: number = AFTER_TAX_RATE,
 ): number {
   if (holding.currentPrice === 0) return 0;
 
@@ -71,45 +73,7 @@ export function calcAnnualYield(
   }
 
   const PERCENT = 100;
-  return (annualDividend * AFTER_TAX_RATE / holding.currentPrice) * PERCENT;
-}
-
-/** 보유 종목 기반으로 월별 배당 이벤트 아이템 생성 */
-export function buildDividendEventItems(
-  dividends: Dividend[],
-  holdings: Holding[],
-  accountIds: string[],
-): DividendEventItem[] {
-  const holdingMap = new Map<string, Holding[]>();
-  holdings
-    .filter((h) => accountIds.length === 0 || accountIds.includes(h.accountId))
-    .forEach((h) => {
-      const list = holdingMap.get(h.ticker) || [];
-      list.push(h);
-      holdingMap.set(h.ticker, list);
-    });
-
-  const items: DividendEventItem[] = [];
-
-  dividends.forEach((div) => {
-    const hList = holdingMap.get(div.ticker);
-    if (!hList) return;
-
-    hList.forEach((h) => {
-      items.push({
-        ticker: div.ticker,
-        name: div.name,
-        amount: div.amount,
-        totalAmount: div.amount * h.quantity,
-        quantity: h.quantity,
-        currency: div.currency,
-        status: div.status,
-        accountId: h.accountId,
-      });
-    });
-  });
-
-  return items;
+  return (annualDividend * afterTaxRate / holding.currentPrice) * PERCENT;
 }
 
 /** 월별 예상 배당 생성 (미발표 월) - 단일 월 */

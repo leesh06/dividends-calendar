@@ -7,6 +7,7 @@ import { useCurrency } from '../hooks/useCurrency';
 import CalendarHeader from '../components/calendar/CalendarHeader';
 import CalendarGrid from '../components/calendar/CalendarGrid';
 import MonthlyDividendList from '../components/calendar/MonthlyDividendList';
+import DayDetailSheet from '../components/calendar/DayDetailSheet';
 import Spinner from '../components/common/Spinner';
 
 export default function CalendarPage() {
@@ -24,6 +25,7 @@ export default function CalendarPage() {
   );
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const selectedEvent = selectedDate ? calendarEvents.get(selectedDate) : undefined;
 
   const handlePrevMonth = useCallback(() => {
     setCurrentDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
@@ -89,6 +91,15 @@ export default function CalendarPage() {
         year={year}
         month={month}
       />
+
+      {/* 배당이 있는 날짜를 누르면 상세 시트 */}
+      {selectedDate && selectedEvent && (
+        <DayDetailSheet
+          date={selectedDate}
+          event={selectedEvent}
+          onClose={() => setSelectedDate(null)}
+        />
+      )}
     </div>
   );
 }
