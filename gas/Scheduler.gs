@@ -90,8 +90,7 @@ function initSetup() {
   // 스프레드시트 ID 설정
   props.setProperty('SPREADSHEET_ID', '1zuclKEPmZFshRynnQqU9-DgnJR2s5SQDjUkt_uJAl5k');
 
-  // Gemini API 키 (캡처 이미지 분석용)
-  props.setProperty('GEMINI_API_KEY', 'AIzaSyDvvQTGgIm5hsOpYkT9ls2pVtDeyf2Fs8s');
+  // Gemini API 키는 코드에 적지 말고 GAS 에디터의 프로젝트 설정 > 스크립트 속성에 직접 넣는다
 
   // Finnhub API 키 (https://finnhub.io 에서 무료 발급)
   // props.setProperty('FINNHUB_API_KEY', 'YOUR_API_KEY_HERE');
