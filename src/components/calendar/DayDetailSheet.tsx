@@ -1,5 +1,5 @@
 import { useCurrency } from '../../hooks/useCurrency';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, formatDividendStatus } from '../../utils/formatters';
 import Badge from '../common/Badge';
 import type { DividendEvent } from '../../types';
 
@@ -76,7 +76,7 @@ export default function DayDetailSheet({ date, event, onClose }: DayDetailSheetP
                       {format(item.netAmount, item.currency)}
                     </p>
                     <p className="text-[10px] text-dark-text-muted">
-                      {item.status === 'actual' ? '확정' : '예상'}
+                      {formatDividendStatus(item.status, date)}
                     </p>
                   </div>
                 </div>

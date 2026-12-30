@@ -1,4 +1,4 @@
-import type { Currency } from '../types';
+import type { Currency, DividendStatus } from '../types';
 
 const LOCALE = 'ko-KR';
 
@@ -19,6 +19,20 @@ export function formatDate(date: Date): string {
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+/**
+ * 배당 상태 표시 문구
+ * 배당락일이 지난 예상치는 배당 자체는 정해졌고 Yahoo에 금액만 안 올라온 상태라 따로 구분
+ * @param date 배당락일 (YYYY-MM-DD)
+ */
+export function formatDividendStatus(
+  status: DividendStatus,
+  date: string,
+  today: Date = new Date(),
+): string {
+  if (status === 'actual') return '확정';
+  return date <= formatDate(today) ? '금액 확인 중' : '예상';
 }
 
 /** 월 문자열 포맷 (YYYY-MM) */

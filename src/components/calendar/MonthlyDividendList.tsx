@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useCurrency } from '../../hooks/useCurrency';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, formatDividendStatus } from '../../utils/formatters';
 import Card from '../common/Card';
 import type { DividendEvent, DividendStatus, Currency } from '../../types';
 
@@ -100,7 +100,7 @@ export default function MonthlyDividendList({
                 ? 'bg-amber-500/20 text-amber-400'
                 : 'bg-blue-500/20 text-blue-400'
             }`}>
-              {group.status === 'actual' ? '확정' : '예상'}
+              {formatDividendStatus(group.status, group.date)}
             </span>
           </div>
 

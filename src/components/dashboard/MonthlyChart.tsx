@@ -59,7 +59,7 @@ function CustomTooltip({ active, payload, label, currencySymbol, currentMonth }:
           </p>
           {estimated > 0 && (
             <p className="text-blue-300/60">
-              이 중 예상: {currencySymbol}{formatNumber(estimated)}
+              이 중 금액 미확정: {currencySymbol}{formatNumber(estimated)}
             </p>
           )}
           {lastYear > 0 && (
