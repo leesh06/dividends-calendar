@@ -2,6 +2,13 @@ import type { Currency, DividendStatus } from '../types';
 
 const LOCALE = 'ko-KR';
 
+/** 배당 상태 표시 문구 (표시 순서대로) */
+export const STATUS_LABELS = {
+  actual: '확정',
+  pending: '금액 확인 중',
+  upcoming: '예상',
+} as const;
+
 /** 통화 포맷 */
 export function formatCurrency(amount: number, currency: Currency): string {
   return new Intl.NumberFormat(LOCALE, {
@@ -31,8 +38,26 @@ export function formatDividendStatus(
   date: string,
   today: Date = new Date(),
 ): string {
-  if (status === 'actual') return '확정';
-  return date <= formatDate(today) ? '금액 확인 중' : '예상';
+  if (status === 'actual') return STATUS_LABELS.actual;
+  return date <= formatDate(today) ? STATUS_LABELS.pending : STATUS_LABELS.upcoming;
+}
+
+/** 상태 문구별 금액 */
+export interface StatusAmount {
+  label: string;
+  amount: number;
+}
+
+/** 상태 문구별 합계 (확정 → 금액 확인 중 → 예상 순, 0원은 제외) */
+export function sumByStatusLabel(entries: StatusAmount[]): StatusAmount[] {
+  return Object.values(STATUS_LABELS)
+    .map((label) => ({
+      label,
+      amount: entries
+        .filter((e) => e.label === label)
+        .reduce((sum, e) => sum + e.amount, 0),
+    }))
+    .filter((e) => e.amount > 0);
 }
 
 /** 월 문자열 포맷 (YYYY-MM) */
@@ -49,5 +74,5 @@ export function formatNumber(num: number): string {
 
 /** 퍼센트 포맷 */
 export function formatPercent(value: number): string {
-  return `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
+  return `${value.toFixed(2)}%`;
 }

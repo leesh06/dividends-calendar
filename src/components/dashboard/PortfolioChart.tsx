@@ -18,17 +18,32 @@ export interface PortfolioItem {
 const CHART_SIZE = 160;
 const INNER_RADIUS = 50;
 const OUTER_RADIUS = 72;
+/** 따로 표시할 상위 종목 수 (나머지는 '기타'로 묶음) */
+const TOP_COUNT = 6;
+const OTHERS_COLOR = '#475569';
 
 const COLORS = [
   '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6',
   '#06B6D4', '#F97316', '#EC4899', '#14B8A6', '#6366F1',
 ];
 
+/** 상위 종목만 남기고 나머지는 '기타' 한 조각으로 묶기 (data는 비중 높은 순) */
+function groupOthers(data: PortfolioItem[]): PortfolioItem[] {
+  const others = data.slice(TOP_COUNT);
+  if (others.length <= 1) return data;
+  return [...data.slice(0, TOP_COUNT), {
+    name: `기타 ${others.length}개`,
+    ticker: '기타',
+    value: others.reduce((sum, d) => sum + d.value, 0),
+    color: OTHERS_COLOR,
+  }];
+}
+
 /** 도넛 차트 (종목별 비중) */
 export default function PortfolioChart({ data, currency }: PortfolioChartProps) {
   const total = data.reduce((sum, d) => sum + d.value, 0);
   const PERCENT = 100;
-  const chartData = data.map((item, idx) => ({
+  const chartData = groupOthers(data).map((item, idx) => ({
     ...item,
     color: item.color || COLORS[idx % COLORS.length],
     percent: total > 0 ? ((item.value / total) * PERCENT).toFixed(1) : '0',
@@ -78,7 +93,7 @@ export default function PortfolioChart({ data, currency }: PortfolioChartProps) 
 
         {/* 범례 */}
         <div className="flex-1 space-y-1.5 overflow-hidden">
-          {chartData.slice(0, 6).map((item) => (
+          {chartData.map((item) => (
             <div key={item.ticker} className="flex items-center gap-2">
               <div
                 className="w-2.5 h-2.5 rounded-full flex-shrink-0"
@@ -88,11 +103,6 @@ export default function PortfolioChart({ data, currency }: PortfolioChartProps) 
               <span className="text-xs text-dark-text-muted flex-shrink-0">{item.percent}%</span>
             </div>
           ))}
-          {chartData.length > 6 && (
-            <p className="text-[10px] text-dark-text-muted">
-              외 {chartData.length - 6}개 종목
-            </p>
-          )}
         </div>
       </div>
     </Card>

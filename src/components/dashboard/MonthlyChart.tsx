@@ -92,7 +92,17 @@ export default function MonthlyChart({ data, currentMonth, currency }: MonthlyCh
 
   return (
     <Card>
-      <h3 className="text-section-heading mb-3">월별 배당금</h3>
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-section-heading">월별 배당금</h3>
+        <div className="flex items-center gap-3 text-[11px] text-dark-text-muted">
+          <span className="flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ACTUAL_COLOR }} />확정
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ESTIMATED_COLOR }} />미확정
+          </span>
+        </div>
+      </div>
       <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
         <BarChart data={chartData} barCategoryGap="20%">
           <XAxis

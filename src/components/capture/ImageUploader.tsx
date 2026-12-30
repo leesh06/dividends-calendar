@@ -63,7 +63,7 @@ export default function ImageUploader({ onImageSelect, previews, onRemove }: Ima
           <p className="text-xs text-dark-text-muted mt-1">
             여러 장 선택 가능 (종목 목록 + 예수금 등)
           </p>
-          <p className="text-[11px] text-dark-text-muted/60 mt-3">
+          <p className="text-[11px] text-dark-text-muted mt-3">
             JPG, PNG 지원
           </p>
         </div>

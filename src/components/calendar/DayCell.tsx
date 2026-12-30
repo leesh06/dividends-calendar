@@ -65,7 +65,7 @@ export default function DayCell({
 
       {/* 금액 (축약) */}
       {hasEvent && totalAmount !== undefined && totalAmount > 0 && (
-        <span className={`text-[9px] font-medium leading-none ${
+        <span className={`text-[11px] font-medium leading-none ${
           isToday
             ? 'text-emerald-400'
             : hasActual

@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import { useCurrency } from '../../hooks/useCurrency';
-import { formatCurrency, formatDividendStatus } from '../../utils/formatters';
+import {
+  formatCurrency, formatDividendStatus, formatNumber, sumByStatusLabel,
+} from '../../utils/formatters';
 import Card from '../common/Card';
 import type { DividendEvent, DividendStatus, Currency } from '../../types';
 
@@ -53,14 +55,16 @@ export default function MonthlyDividendList({
     return groups;
   }, [events, year, month]);
 
-  /** 월간 총 배당 (세후) */
-  const monthlyTotal = useMemo(() => {
-    return dayGroups.reduce((sum, group) => {
-      return sum + group.items.reduce(
-        (s, item) => s + convert(item.netAmount, item.currency), 0,
-      );
-    }, 0);
-  }, [dayGroups, convert]);
+  /** 그룹 세후 합계 (표시 통화 기준) */
+  function groupTotal(group: DayGroup): number {
+    return group.items.reduce((sum, item) => sum + convert(item.netAmount, item.currency), 0);
+  }
+
+  const breakdown = sumByStatusLabel(dayGroups.map((group) => ({
+    label: formatDividendStatus(group.status, group.date),
+    amount: groupTotal(group),
+  })));
+  const monthlyTotal = breakdown.reduce((sum, b) => sum + b.amount, 0);
 
   if (dayGroups.length === 0) {
     return (
@@ -73,25 +77,23 @@ export default function MonthlyDividendList({
   return (
     <div className="mt-4 space-y-1">
       {/* 월간 요약 */}
-      <div className="flex items-center justify-between px-1 py-3">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium text-dark-text">
-            {month}월 예상 배당금
-          </span>
-          <span className="text-[10px] text-dark-text-muted bg-dark-surface px-2 py-0.5 rounded-full">
-            세후
+      <div className="px-1 py-3">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium text-dark-text">{month}월 배당금 (세후)</span>
+          <span className="text-base font-bold text-dark-text tabular-nums">
+            {formatCurrency(monthlyTotal, currentCurrency)}
           </span>
         </div>
-        <span className="text-base font-bold text-dark-text">
-          {formatCurrency(monthlyTotal, currentCurrency)}
-        </span>
+        <p className="text-xs text-dark-text-secondary tabular-nums mt-1 text-right">
+          {breakdown.map((b) => `${b.label} ${formatCurrency(b.amount, currentCurrency)}`).join(' · ')}
+        </p>
       </div>
 
       {/* 날짜별 그룹 */}
       {dayGroups.map((group) => (
         <div key={`${group.date}_${group.status}`}>
           {/* 날짜 헤더 */}
-          <div className="flex items-center gap-2 px-1 pt-3 pb-1">
+          <div className="flex items-center gap-2 px-1 pt-2 pb-1">
             <span className="text-xs font-bold text-dark-text-secondary">
               {group.day}일
             </span>
@@ -102,29 +104,29 @@ export default function MonthlyDividendList({
             }`}>
               {formatDividendStatus(group.status, group.date)}
             </span>
+            <span className="ml-auto text-xs font-semibold text-dark-text-secondary tabular-nums">
+              {formatCurrency(groupTotal(group), currentCurrency)}
+            </span>
           </div>
 
-          {/* 종목 카드 */}
-          {group.items.map((item, idx) => (
-            <Card key={idx} className="!p-3 !rounded-xl mb-1.5">
-              <div className="flex items-center justify-between">
+          {/* 같은 날 종목은 카드 하나에 묶기 */}
+          <Card className="!px-3 !py-1 !rounded-xl divide-y divide-dark-border/50">
+            {group.items.map((item, idx) => (
+              <div key={idx} className="flex items-center justify-between py-1.5 leading-tight">
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-dark-text">
+                  <p className="text-sm font-medium text-dark-text truncate">
                     {/^\d+$/.test(item.ticker) ? item.name : item.ticker}
                   </p>
-                  <p className="text-[11px] text-dark-text-muted truncate">
-                    {item.quantity}주 보유 · 주당 {formatCurrency(item.amount, item.currency)}
+                  <p className="text-[11px] text-dark-text-muted truncate tabular-nums">
+                    {formatNumber(item.quantity)}주 · 주당 {formatCurrency(item.amount, item.currency)}
                   </p>
                 </div>
-                <p className="text-sm font-medium text-dark-text ml-3">
-                  {formatCurrency(
-                    convert(item.netAmount, item.currency),
-                    currentCurrency,
-                  )}
+                <p className="text-sm font-medium text-dark-text tabular-nums ml-3">
+                  {formatCurrency(convert(item.netAmount, item.currency), currentCurrency)}
                 </p>
               </div>
-            </Card>
-          ))}
+            ))}
+          </Card>
         </div>
       ))}
     </div>

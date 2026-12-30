@@ -50,7 +50,7 @@ export default function CalendarPage() {
   }
 
   return (
-    <div className="px-4 py-5 pb-24">
+    <div className="px-4 py-5">
       {/* 헤더 + 통화 토글 */}
       <div className="flex items-center justify-between mb-1">
         <CalendarHeader

@@ -13,7 +13,7 @@ import type { PortfolioItem } from '../components/dashboard/PortfolioChart';
 import HoldingsList from '../components/dashboard/HoldingsList';
 import Spinner from '../components/common/Spinner';
 import EmptyState from '../components/common/EmptyState';
-import { formatCurrency } from '../utils/formatters';
+import { formatCurrency, formatDividendStatus, sumByStatusLabel } from '../utils/formatters';
 import { MONTH_LABELS } from '../utils/constants';
 import { useTaxRates } from '../hooks/useTaxRates';
 import { buildNetQuantityMap } from '../utils/tax';
@@ -21,6 +21,8 @@ import type { Currency, Dividend, DividendStatus } from '../types';
 
 const MONTHS_IN_YEAR = 12;
 const PERCENT = 100;
+/** ISO 문자열에서 날짜(yyyy-MM-dd) 부분 길이 */
+const ISO_DATE_LENGTH = 10;
 
 const PORTFOLIO_COLORS = [
   '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6',
@@ -45,7 +47,7 @@ function isInMonth(d: Dividend, month: number): boolean {
 }
 
 export default function DashboardPage() {
-  const { selectedAccountIds } = useAccountStore();
+  const { accounts, selectedAccountIds } = useAccountStore();
   const { currentCurrency, toggle, convert } = useCurrency();
   const { rate } = useExchangeRate();
 
@@ -101,6 +103,24 @@ export default function DashboardPage() {
     return monthlyData.reduce((sum, m) => sum + m.actual + m.estimated, 0);
   }, [monthlyData]);
 
+  /** 이번 달 배당을 확정/금액 확인 중/예상으로 구분 */
+  const monthlyBreakdown = useMemo(() => sumByStatusLabel(
+    dividends
+      .filter((d) => isInMonth(d, currentMonth))
+      .map((d) => ({
+        label: formatDividendStatus(d.status, d.exDate.slice(0, ISO_DATE_LENGTH)),
+        amount: sumNetDividends([d], netQuantity, convert),
+      })),
+  ), [dividends, currentMonth, netQuantity, convert]);
+
+  /** 일부 계좌만 선택했을 때 어느 계좌 기준인지 표시 */
+  const accountLabel = selectedAccountIds.length > 0
+    ? accounts
+      .filter((a) => selectedAccountIds.includes(a.accountId))
+      .map((a) => a.accountName)
+      .join(', ')
+    : null;
+
   /** 배당률 */
   const dividendYield = totalAsset > 0 ? (annualDividend / totalAsset) * PERCENT : 0;
 
@@ -146,43 +166,15 @@ export default function DashboardPage() {
 
   return (
     <div className="px-4 py-5 space-y-5">
-      {/* 헤더: 총 자산 + 환율 토글 */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-warm/10 via-dark-surface to-dark-surface border border-warm/10 p-4 shadow-lg shadow-black/20">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-warm/5 rounded-full -translate-y-1/2 translate-x-1/2" />
-        <div className="absolute bottom-0 left-0 w-24 h-24 bg-accent/5 rounded-full translate-y-1/2 -translate-x-1/2" />
-        <div className="relative flex items-center justify-between">
-          <div>
-            <p className="text-section-heading mb-1">총 자산</p>
-            <p className="text-money-lg text-warm">
-              {formatCurrency(totalAsset, currentCurrency)}
-            </p>
-            {rate > 0 && (
-              <p className="text-xs text-dark-text-muted mt-1.5">
-                $1 = ₩{rate.toLocaleString()}
-              </p>
-            )}
-          </div>
-          <button
-            onClick={toggle}
-            className="px-4 py-2 rounded-xl bg-dark-bg/60 border border-dark-border/60 text-xs font-bold text-dark-text-secondary hover:text-dark-text hover:border-blue-500/30 transition-all duration-200 backdrop-blur-sm"
-          >
-            {currentCurrency}
-          </button>
-        </div>
-      </div>
-
-      {/* 계좌 선택 */}
-      <AccountSelector allHoldings={allHoldingsData} onAccountDeleted={refetch} />
-
       {/* 배당 요약 */}
       <SummaryCard
-        monthlyDividend={monthlyData[currentMonth - 1]
-          ? monthlyData[currentMonth - 1].actual + monthlyData[currentMonth - 1].estimated
-          : 0}
+        monthlyBreakdown={monthlyBreakdown}
         annualDividend={annualDividend}
         dividendYield={dividendYield}
         currency={currentCurrency}
         monthLabel={MONTH_LABELS[currentMonth - 1]}
+        accountLabel={accountLabel}
+        onToggleCurrency={toggle}
       />
 
       {/* 월별 배당 차트 */}
@@ -191,6 +183,24 @@ export default function DashboardPage() {
         currentMonth={currentMonth}
         currency={currentCurrency}
       />
+
+      {/* 총 자산 */}
+      <div className="flex items-center justify-between rounded-2xl bg-gradient-to-br from-warm/10 via-dark-surface to-dark-surface border border-warm/10 p-4">
+        <div>
+          <p className="text-section-heading">총 자산</p>
+          {rate > 0 && (
+            <p className="text-xs text-dark-text-muted mt-1">
+              $1 = ₩{rate.toLocaleString()}
+            </p>
+          )}
+        </div>
+        <p className="text-xl font-extrabold text-warm tabular-nums">
+          {formatCurrency(totalAsset, currentCurrency)}
+        </p>
+      </div>
+
+      {/* 계좌 선택 */}
+      <AccountSelector allHoldings={allHoldingsData} />
 
       {/* 포트폴리오 도넛 차트 */}
       {portfolioData.length > 0 ? (

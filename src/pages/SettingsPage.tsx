@@ -250,47 +250,6 @@ export default function SettingsPage() {
         )}
       </div>
 
-      {/* 전체 초기화 */}
-      <Card className="!p-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-dark-text">전체 초기화</p>
-            <p className="text-xs text-dark-text-muted">
-              모든 계좌·보유종목 삭제 + 시트 빈 행 정리
-            </p>
-            {resetMsg && (
-              <p className={`text-xs mt-1 ${resetMsg.includes('완료') ? 'text-green-400' : 'text-red-400'}`}>
-                {resetMsg}
-              </p>
-            )}
-          </div>
-          {confirmReset ? (
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={handleResetAll}
-                disabled={isResetting}
-                className="text-[11px] px-2.5 py-1 rounded bg-red-500/20 text-red-400 font-medium disabled:opacity-50"
-              >
-                {isResetting ? '처리중...' : '확인'}
-              </button>
-              <button
-                onClick={() => setConfirmReset(false)}
-                className="text-[11px] px-2.5 py-1 rounded bg-dark-border/50 text-dark-text-muted font-medium"
-              >
-                취소
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={() => setConfirmReset(true)}
-              className="px-3 py-1.5 rounded-lg bg-red-500/10 text-xs text-red-400 font-medium hover:bg-red-500/20 transition-colors shrink-0"
-            >
-              초기화
-            </button>
-          )}
-        </div>
-      </Card>
-
       {/* 통화 설정 */}
       <Card>
         <div className="flex items-center justify-between">
@@ -359,6 +318,47 @@ export default function SettingsPage() {
           >
             {isFetchingDividends ? '수집 중...' : '수집하기'}
           </button>
+        </div>
+      </Card>
+
+      {/* 전체 초기화 */}
+      <Card className="!p-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-medium text-dark-text">전체 초기화</p>
+            <p className="text-xs text-dark-text-muted">
+              모든 계좌·보유종목 삭제 + 시트 빈 행 정리
+            </p>
+            {resetMsg && (
+              <p className={`text-xs mt-1 ${resetMsg.includes('완료') ? 'text-green-400' : 'text-red-400'}`}>
+                {resetMsg}
+              </p>
+            )}
+          </div>
+          {confirmReset ? (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={handleResetAll}
+                disabled={isResetting}
+                className="text-[11px] px-2.5 py-1 rounded bg-red-500/20 text-red-400 font-medium disabled:opacity-50"
+              >
+                {isResetting ? '처리중...' : '확인'}
+              </button>
+              <button
+                onClick={() => setConfirmReset(false)}
+                className="text-[11px] px-2.5 py-1 rounded bg-dark-border/50 text-dark-text-muted font-medium"
+              >
+                취소
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setConfirmReset(true)}
+              className="px-3 py-1.5 rounded-lg bg-red-500/10 text-xs text-red-400 font-medium hover:bg-red-500/20 transition-colors shrink-0"
+            >
+              초기화
+            </button>
+          )}
         </div>
       </Card>
 

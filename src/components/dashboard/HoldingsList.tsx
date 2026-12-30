@@ -34,7 +34,6 @@ function formatPrice(price: number, currency: Currency): string {
 export default function HoldingsList({ holdings, dividends }: HoldingsListProps) {
   const { format, convert } = useCurrency();
   const [sortMode, setSortMode] = useState<SortMode>('value');
-  const [isExpanded, setIsExpanded] = useState(false);
   const rates = useTaxRates();
 
   // 종목별 수익률 미리 계산 (정렬용)
@@ -96,7 +95,7 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
 
       <div className="space-y-2.5">
         {/* 상위 종목: 풀 카드 스타일 */}
-        {sortedHoldings.slice(0, isExpanded ? sortedHoldings.length : COMPACT_LIMIT).map((holding, index) => {
+        {sortedHoldings.slice(0, COMPACT_LIMIT).map((holding, index) => {
           const evalAmount = holding.currentPrice * holding.quantity;
           const yieldRate = yieldMap.get(holding.holdingId) || 0;
           const market = MARKET_LABELS[holding.market] || {
@@ -176,11 +175,12 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
           );
         })}
 
-        {/* 나머지 종목: 컴팩트 한줄 스타일 (접힌 상태에서만) */}
-        {!isExpanded && sortedHoldings.length > COMPACT_LIMIT && (
+        {/* 나머지 종목: 컴팩트 스타일 */}
+        {sortedHoldings.length > COMPACT_LIMIT && (
           <div className="rounded-2xl border border-dark-border/40 overflow-hidden divide-y divide-dark-border/30">
             {sortedHoldings.slice(COMPACT_LIMIT).map((holding) => {
               const evalAmount = holding.currentPrice * holding.quantity;
+              const yieldRate = yieldMap.get(holding.holdingId) || 0;
               const market = MARKET_LABELS[holding.market] || {
                 label: '??',
                 gradient: 'from-gray-500 to-gray-600',
@@ -199,27 +199,31 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
                         {market.label}
                       </span>
                     </div>
-                    <p className="text-xs font-medium text-dark-text truncate">
-                      {holding.name}
-                    </p>
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-dark-text truncate">
+                        {holding.name}
+                      </p>
+                      {!holding.ticker.startsWith('CASH') && (
+                        <p className="text-[11px] text-dark-text-muted tabular-nums">
+                          {holding.ticker} · {formatNumber(holding.quantity)}주
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <p className="text-xs font-semibold text-dark-text-secondary tabular-nums ml-2 flex-shrink-0">
-                    {format(evalAmount, holding.currency)}
-                  </p>
+                  <div className="text-right ml-2 flex-shrink-0 tabular-nums">
+                    <p className="text-xs font-semibold text-dark-text">
+                      {format(evalAmount, holding.currency)}
+                    </p>
+                    {yieldRate > 0 && (
+                      <p className="text-[11px] font-semibold text-success">
+                        {yieldRate.toFixed(2)}%
+                      </p>
+                    )}
+                  </div>
                 </div>
               );
             })}
           </div>
-        )}
-
-        {/* 더보기/접기 버튼 */}
-        {sortedHoldings.length > COMPACT_LIMIT && (
-          <button
-            onClick={() => setIsExpanded(!isExpanded)}
-            className="w-full py-2.5 mt-1 rounded-xl border border-dashed border-dark-border/60 text-sm font-medium text-dark-text-muted hover:text-dark-text-secondary hover:border-dark-border transition-colors"
-          >
-            {isExpanded ? '접기' : `나머지 ${sortedHoldings.length - COMPACT_LIMIT}개 종목 펼치기`}
-          </button>
         )}
       </div>
     </div>
