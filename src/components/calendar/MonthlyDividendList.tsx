@@ -2,7 +2,10 @@ import { useMemo } from 'react';
 import { useCurrency } from '../../hooks/useCurrency';
 import { formatCurrency } from '../../utils/formatters';
 import Card from '../common/Card';
-import type { DividendEvent, Currency } from '../../types';
+import type { DividendEvent, DividendStatus, Currency } from '../../types';
+
+/** 같은 날 배당이 섞여 있을 때 표시 순서 */
+const STATUS_ORDER: DividendStatus[] = ['actual', 'estimated'];
 
 interface MonthlyDividendListProps {
   events: Map<string, DividendEvent>;
@@ -13,6 +16,7 @@ interface MonthlyDividendListProps {
 interface DayGroup {
   date: string;
   day: number;
+  status: DividendStatus;
   items: {
     ticker: string;
     name: string;
@@ -20,11 +24,10 @@ interface DayGroup {
     amount: number;
     netAmount: number;
     currency: Currency;
-    status: 'actual' | 'estimated';
   }[];
 }
 
-/** 월간 배당 목록 (날짜별 그룹) */
+/** 월간 배당 목록 (날짜별 그룹, 같은 날이라도 확정/예상은 분리) */
 export default function MonthlyDividendList({
   events,
   year,
@@ -40,18 +43,9 @@ export default function MonthlyDividendList({
       const d = new Date(date);
       if (d.getFullYear() !== year || d.getMonth() + 1 !== month) return;
 
-      groups.push({
-        date,
-        day: d.getDate(),
-        items: event.dividends.map((div) => ({
-          ticker: div.ticker,
-          name: div.name,
-          quantity: div.quantity,
-          amount: div.amount,
-          netAmount: div.netAmount,
-          currency: div.currency,
-          status: div.status,
-        })),
+      STATUS_ORDER.forEach((status) => {
+        const items = event.dividends.filter((div) => div.status === status);
+        if (items.length > 0) groups.push({ date, day: d.getDate(), status, items });
       });
     });
 
@@ -95,21 +89,19 @@ export default function MonthlyDividendList({
 
       {/* 날짜별 그룹 */}
       {dayGroups.map((group) => (
-        <div key={group.date}>
+        <div key={`${group.date}_${group.status}`}>
           {/* 날짜 헤더 */}
           <div className="flex items-center gap-2 px-1 pt-3 pb-1">
             <span className="text-xs font-bold text-dark-text-secondary">
               {group.day}일
             </span>
-            {group.items[0] && (
-              <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
-                group.items[0].status === 'actual'
-                  ? 'bg-amber-500/20 text-amber-400'
-                  : 'bg-blue-500/20 text-blue-400'
-              }`}>
-                {group.items[0].status === 'actual' ? '확정' : '예상'}
-              </span>
-            )}
+            <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
+              group.status === 'actual'
+                ? 'bg-amber-500/20 text-amber-400'
+                : 'bg-blue-500/20 text-blue-400'
+            }`}>
+              {group.status === 'actual' ? '확정' : '예상'}
+            </span>
           </div>
 
           {/* 종목 카드 */}

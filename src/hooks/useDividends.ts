@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useDataStore } from '../stores/dataStore';
 import { useTaxRates } from './useTaxRates';
 import { formatDate } from '../utils/formatters';
-import { generateEstimatedDividendsForYear } from '../utils/dividendEstimator';
+import { generateEstimatedDividends } from '../utils/dividendEstimator';
 import { afterTaxRateOf } from '../utils/tax';
 import type { Dividend, DividendEvent, DividendEventItem, Holding } from '../types';
 
@@ -22,17 +22,6 @@ interface UseDividendsReturn {
 /** 캘린더에 찍히는 날짜: payDate 우선, 없으면 exDate */
 function displayDateOf(div: Dividend): Date {
   return new Date(div.payDate || div.exDate);
-}
-
-/** 종목+월 키 (확정 데이터가 있는 달의 추정치를 걸러내는 용도) */
-function tickerMonthKey(div: Dividend): string {
-  return `${div.ticker}_${new Date(div.exDate).getMonth() + 1}`;
-}
-
-/** 확정 데이터가 있는 종목+월은 추정치에서 제외 */
-function excludeConfirmed(estimated: Dividend[], actual: Dividend[]): Dividend[] {
-  const actualKeys = new Set(actual.map(tickerMonthKey));
-  return estimated.filter((d) => !actualKeys.has(tickerMonthKey(d)));
 }
 
 /** ticker → 해당 종목을 보유한 계좌별 holding 목록 */
@@ -102,7 +91,6 @@ export function useDividends(
   const rates = useTaxRates();
 
   const year = month.getFullYear();
-  const currentMonth = month.getMonth() + 1;
 
   // 올해 확정 배당 (exDate 연도 기준 — 홈 화면 월별 집계용)
   const thisYearActual = useMemo(
@@ -110,13 +98,13 @@ export function useDividends(
     [allDividends, year],
   );
 
-  // 미발표월은 작년 동월 기준 추정 (확정 데이터가 있는 종목+월은 제외)
+  // 아직 확정 데이터가 없는 회차는 작년 같은 회차 기준으로 추정 (보유 종목만)
   const estimated = useMemo(() => {
-    const all = generateEstimatedDividendsForYear(
-      holdings, allDividends, year, currentMonth,
+    const heldTickers = new Set(holdings.map((h) => h.ticker));
+    return generateEstimatedDividends(
+      allDividends.filter((d) => heldTickers.has(d.ticker)), year,
     );
-    return excludeConfirmed(all, thisYearActual);
-  }, [thisYearActual, allDividends, holdings, year, currentMonth]);
+  }, [allDividends, holdings, year]);
 
   const annualDividends = useMemo(
     () => [...thisYearActual, ...estimated],

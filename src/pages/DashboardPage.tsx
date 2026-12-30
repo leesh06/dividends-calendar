@@ -17,7 +17,7 @@ import { formatCurrency } from '../utils/formatters';
 import { MONTH_LABELS } from '../utils/constants';
 import { useTaxRates } from '../hooks/useTaxRates';
 import { buildNetQuantityMap } from '../utils/tax';
-import type { Currency, Dividend } from '../types';
+import type { Currency, Dividend, DividendStatus } from '../types';
 
 const MONTHS_IN_YEAR = 12;
 const PERCENT = 100;
@@ -79,15 +79,14 @@ export default function DashboardPage() {
     );
     const result: MonthlyDividendData[] = [];
     for (let m = 1; m <= MONTHS_IN_YEAR; m++) {
-      const thisYear = sumNetDividends(
-        dividends.filter((d) => isInMonth(d, m)), netQuantity, convert,
+      const inMonth = dividends.filter((d) => isInMonth(d, m));
+      const sumByStatus = (status: DividendStatus) => sumNetDividends(
+        inMonth.filter((d) => d.status === status), netQuantity, convert,
       );
-      // 지난 달은 확정, 안 지난 달은 예상으로 표시
-      const isPast = m <= currentMonth;
       result.push({
         month: m,
-        actual: isPast ? thisYear : 0,
-        estimated: isPast ? 0 : thisYear,
+        actual: sumByStatus('actual'),
+        estimated: sumByStatus('estimated'),
         // 작년 동월 배당 (현재 보유수량 기준)
         lastYear: sumNetDividends(
           lastYearActual.filter((d) => isInMonth(d, m)), netQuantity, convert,
@@ -95,7 +94,7 @@ export default function DashboardPage() {
       });
     }
     return result;
-  }, [dividends, allDividends, netQuantity, convert, currentMonth, lastYear]);
+  }, [dividends, allDividends, netQuantity, convert, lastYear]);
 
   /** 연간 배당금 합계 (월별 차트와 동일 데이터 사용) */
   const annualDividend = useMemo(() => {

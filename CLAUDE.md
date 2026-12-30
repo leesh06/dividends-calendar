@@ -37,9 +37,10 @@ Google Sheets (DB) ←→ GAS (API 서버) ←→ React 앱 (Frontend)
 - **services/sheetsApi.ts**: GAS 통신 레이어. `gasGet`/`gasPost` 헬퍼 + `normalizeHoldings`/`normalizeDividends`로 데이터 정규화
 
 ### 배당 계산 핵심 로직 (dividendEstimator.ts)
-- **calcAnnualYield**: TTM(Trailing 12 Month) 세후(×0.846) 배당수익률. `allDividends`(전체 2년 이력) 기반
-- **generateEstimatedDividendsForYear**: 올해 데이터 없는 월은 작년 동월 기준 추정
-- **연간 배당금**: 지난 달은 확정(actual), 안 지난 달은 예상(estimated). 모두 세후 적용
+- **날짜 기준**: 시트의 `exDate`는 Yahoo 월 묶음 날짜라 부정확 → `normalizeDividends`가 실제 배당락일(`payDate` 칸)로 바꾸고 중복 제거. 월 구분은 입금일이 아니라 배당락일 기준
+- **calcAnnualYield**: 올해 확정 + 예상 배당 기준 세후 배당수익률. `allDividends`(전체 2년 이력) 기반
+- **generateEstimatedDividends**: 작년 배당을 회차별로 올해와 짝지어(배당락일 ±10일) 짝이 없는 회차만 추정. 배당락일이 60일 넘게 지나도 데이터가 없으면 건너뛴 배당으로 보고 제외. 전년 회차가 미확정이면 재작년 값이 이어짐
+- **연간 배당금**: 확정(actual) + 예상(estimated) 합계, 현재 보유수량·현재 환율 기준(실수령 합계 아님). 모두 세후 적용
 - **계좌별 세율 (utils/tax.ts)**: 연금·ISA 계좌는 세후 비율 1(입금 시 원천징수 없음), 나머지는 0.846. 계좌 이름(연금/퇴직/IRP/ISA)으로 추정하고 설정 탭 토글로 변경 → settings 시트 `taxDeferred_<accountId>`에 Y/N 저장
 
 ### GAS 파일 (gas/ - 로컬 기록용)
