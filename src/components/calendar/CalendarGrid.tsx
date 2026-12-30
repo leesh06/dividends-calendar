@@ -3,7 +3,7 @@ import DayCell from './DayCell';
 import { WEEKDAY_LABELS } from '../../utils/constants';
 import { formatDate } from '../../utils/formatters';
 import { useCurrency } from '../../hooks/useCurrency';
-import type { DividendEvent } from '../../types';
+import type { DividendEvent, DividendStatus } from '../../types';
 
 interface CalendarGridProps {
   year: number;
@@ -81,12 +81,12 @@ export default function CalendarGrid({
     return result;
   }, [year, month, today]);
 
-  /** 이벤트의 세후 총 금액 계산 (현재 통화 기준, 아래 목록과 같은 기준) */
-  function getEventTotal(event?: DividendEvent): number {
+  /** 이벤트의 상태별 세후 금액 (현재 통화 기준, 아래 목록과 같은 기준) */
+  function sumByStatus(event: DividendEvent | undefined, status: DividendStatus): number {
     if (!event) return 0;
-    return event.dividends.reduce(
-      (sum, d) => sum + convert(d.netAmount, d.currency), 0,
-    );
+    return event.dividends
+      .filter((d) => d.status === status)
+      .reduce((sum, d) => sum + convert(d.netAmount, d.currency), 0);
   }
 
   return (
@@ -116,8 +116,8 @@ export default function CalendarGrid({
               isCurrentMonth={d.isCurrentMonth}
               isToday={d.isToday}
               isSelected={selectedDate === d.date}
-              event={event}
-              totalAmount={getEventTotal(event)}
+              confirmedAmount={sumByStatus(event, 'actual')}
+              unconfirmedAmount={sumByStatus(event, 'estimated')}
               currency={currentCurrency}
               onClick={() => onDayClick(d.date)}
             />

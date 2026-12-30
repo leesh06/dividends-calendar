@@ -1,29 +1,34 @@
-import type { Currency, DividendEvent } from '../../types';
+import type { Currency } from '../../types';
 
 interface DayCellProps {
   day: number;
   isCurrentMonth: boolean;
   isToday: boolean;
   isSelected: boolean;
-  event?: DividendEvent;
-  totalAmount?: number;
+  /** 확정 배당 세후 합계 */
+  confirmedAmount: number;
+  /** 금액 확인 중·예상 배당 세후 합계 */
+  unconfirmedAmount: number;
   currency: Currency;
   onClick: () => void;
 }
 
-/** 캘린더 개별 날짜 셀 — 도트 + 금액 표시 */
+/** 캘린더 개별 날짜 셀 — 도트 + 금액 표시 (확정=노란색, 금액 확인 중·예상=파란색) */
 export default function DayCell({
   day,
   isCurrentMonth,
   isToday,
   isSelected,
-  event,
-  totalAmount,
+  confirmedAmount,
+  unconfirmedAmount,
   currency,
   onClick,
 }: DayCellProps) {
-  const hasEvent = event && event.dividends.length > 0;
-  const hasActual = hasEvent && event.dividends.some((d) => d.status === 'actual');
+  // 같은 날 확정과 미확정이 섞이면 색을 나눠 각각 표시
+  const amounts = [
+    { key: 'confirmed', value: confirmedAmount, dot: 'bg-amber-400', text: 'text-amber-400' },
+    { key: 'unconfirmed', value: unconfirmedAmount, dot: 'bg-blue-400', text: 'text-blue-400' },
+  ].filter((a) => a.value > 0);
 
   return (
     <button
@@ -50,31 +55,20 @@ export default function DayCell({
         {day}
       </span>
 
-      {/* 배당 도트: 확정=노란색, 예상=파란색, 오늘=초록색 */}
-      {hasEvent && (
-        <div
-          className={`w-1.5 h-1.5 rounded-full mb-0.5 ${
-            isToday
-              ? 'bg-emerald-400'
-              : hasActual
-                ? 'bg-amber-400'
-                : 'bg-blue-400'
-          }`}
-        />
+      {amounts.length > 0 && (
+        <div className="flex gap-0.5 mb-0.5">
+          {amounts.map((a) => (
+            <div key={a.key} className={`w-1.5 h-1.5 rounded-full ${a.dot}`} />
+          ))}
+        </div>
       )}
 
       {/* 금액 (축약) */}
-      {hasEvent && totalAmount !== undefined && totalAmount > 0 && (
-        <span className={`text-[11px] font-medium leading-none ${
-          isToday
-            ? 'text-emerald-400'
-            : hasActual
-              ? 'text-amber-400'
-              : 'text-blue-400'
-        }`}>
-          {formatShort(totalAmount, currency)}
+      {amounts.map((a) => (
+        <span key={a.key} className={`text-[11px] font-medium leading-tight ${a.text}`}>
+          {formatShort(a.value, currency)}
         </span>
-      )}
+      ))}
     </button>
   );
 }
