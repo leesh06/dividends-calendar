@@ -77,16 +77,23 @@ async function gasPost<T>(body: Record<string, unknown>): Promise<T> {
   return json.data;
 }
 
+/** 국내 종목코드 자릿수 */
+const KR_TICKER_LENGTH = 6;
+/** ISO 문자열에서 날짜(yyyy-MM-dd) 부분 길이 */
+const ISO_DATE_LENGTH = 10;
+
+/** 한국 종목코드 6자리 패딩 (Sheets가 숫자로 저장해서 앞자리 0이 빠지는 문제) */
+function padTicker(raw: unknown): string {
+  const ticker = String(raw).trim();
+  return /^\d+$/.test(ticker) ? ticker.padStart(KR_TICKER_LENGTH, '0') : ticker;
+}
+
 /** Holding 데이터 숫자 필드 변환 + 빈 행/유령 종목 필터 */
 function normalizeHoldings(holdings: Holding[]): Holding[] {
   return holdings
     .filter((h) => h.ticker && h.ticker.toString().trim() !== '')
     .map((h) => {
-      let ticker = String(h.ticker);
-      // 한국 종목코드 6자리 패딩 (Sheets가 숫자로 저장해서 앞자리 0이 빠지는 문제)
-      if (/^\d+$/.test(ticker) && ticker.length < 6) {
-        ticker = ticker.padStart(6, '0');
-      }
+      const ticker = padTicker(h.ticker);
       const avgPrice = Number(h.avgPrice) || 0;
       const currentPrice = Number(h.currentPrice) || 0;
       // 예수금은 avgPrice가 곧 금액 (currentPrice 칸은 GAS 현재가 갱신 경합으로 오염된 이력 있음)
@@ -102,14 +109,22 @@ function normalizeHoldings(holdings: Holding[]): Holding[] {
     .filter((h) => h.quantity > 0 && (h.ticker.startsWith('CASH') || h.currentPrice > 0));
 }
 
-/** Dividend 데이터 숫자 필드 변환 + 빈 행 필터 + 중복 제거 + 누락 필드 기본값 */
+/**
+ * Dividend 데이터 숫자 필드 변환 + 빈 행 필터 + 중복 제거 + 누락 필드 기본값
+ *
+ * 시트의 exDate는 Yahoo의 "월 묶음" 날짜라 실제 날짜가 아님. 실제 배당락일은 payDate 칸에 있음.
+ * - 진행 중인 달의 두 번째 배당은 exDate가 매일 바뀌어 같은 배당이 날마다 새로 쌓임
+ * - 12월 말 배당이 다음 해 1월 1일로 찍혀 1월 배당으로 잘못 집계됨
+ * → exDate를 실제 배당락일로 바꾼 뒤 중복 제거
+ */
 function normalizeDividends(dividends: Dividend[]): Dividend[] {
   const seen = new Set<string>();
   return dividends
     .filter((d) => d.ticker && d.ticker.toString().trim() !== '')
     .map((d) => ({
       ...d,
-      ticker: String(d.ticker),
+      ticker: padTicker(d.ticker),
+      exDate: d.payDate || d.exDate,
       amount: Number(d.amount) || 0,
       currency: d.currency || 'USD',
       status: d.status || 'actual',
@@ -118,7 +133,7 @@ function normalizeDividends(dividends: Dividend[]): Dividend[] {
       updatedAt: d.updatedAt || '',
     }))
     .filter((d) => {
-      const key = `${d.ticker}_${d.exDate}`;
+      const key = `${d.ticker}_${String(d.exDate).slice(0, ISO_DATE_LENGTH)}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
