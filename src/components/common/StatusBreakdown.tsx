@@ -11,7 +11,7 @@ interface StatusBreakdownProps {
 /** 상태별 모양 + 이름 + 금액 */
 export default function StatusBreakdown({ items, currency }: StatusBreakdownProps) {
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(6.5rem,1fr))] gap-x-2 gap-y-2">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(6.25rem,1fr))] gap-x-2 gap-y-2">
       {items.map((item) => (
         <div key={item.label}>
           <div className="flex items-center gap-1.5">
