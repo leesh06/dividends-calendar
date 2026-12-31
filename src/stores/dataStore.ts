@@ -4,6 +4,7 @@ import {
   fetchDividends,
   getAll,
   getHoldings,
+  insertHolding,
   updateQuotes,
   updateSetting,
   upsertHoldings,
@@ -180,7 +181,7 @@ export const useDataStore = create<DataState>((set, get) => ({
   },
 
   addHolding: async (accountId, input) => {
-    await upsertHoldings(accountId, [input]);
+    await insertHolding(accountId, input);
     holdingsRevision++;
     const revision = holdingsRevision;
     try {

@@ -183,6 +183,19 @@ export type HoldingInput = Omit<Holding, 'holdingId' | 'accountId' | 'updatedAt'
   ticker: string | number;
 };
 
+/**
+ * 시트에 처음 넣는 종목코드 (시트가 숫자로 바꿔 저장하는 코드는 처음부터 숫자로 보냄)
+ * 저장은 됐는데 응답만 실패해 자동 재시도될 때, GAS가 방금 넣은 행을 찾지 못해 한 줄 더 추가하는 것 방지
+ */
+function toNewSheetTicker(ticker: string | number): string | number {
+  return /^\d+$/.test(String(ticker)) ? Number(ticker) : ticker;
+}
+
+/** 새 보유 종목 추가 */
+export function insertHolding(accountId: string, holding: HoldingInput): Promise<{ updated: number }> {
+  return upsertHoldings(accountId, [{ ...holding, ticker: toNewSheetTicker(holding.ticker) }]);
+}
+
 /** 보유 종목 upsert (캡처 결과 저장 · 직접 수정) */
 export function upsertHoldings(
   accountId: string,
@@ -206,7 +219,7 @@ export async function saveCapturedHoldings(accountId: string, holdings: HoldingI
   const sheetTickers = new Map<string, string | number>(rows.map((h) => [padTicker(h.ticker), h.ticker]));
   await upsertHoldings(
     accountId,
-    holdings.map((h) => ({ ...h, ticker: sheetTickers.get(padTicker(h.ticker)) ?? h.ticker })),
+    holdings.map((h) => ({ ...h, ticker: sheetTickers.get(padTicker(h.ticker)) ?? toNewSheetTicker(h.ticker) })),
   );
 }
 
