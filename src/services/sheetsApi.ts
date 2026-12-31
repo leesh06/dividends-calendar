@@ -195,6 +195,21 @@ export function upsertHoldings(
   });
 }
 
+/**
+ * 캡처 결과 저장
+ * 이미 시트에 있는 종목은 시트에 적힌 종목코드 원본으로 보냄
+ * (시트가 '005930'을 숫자 5930으로 저장하면 GAS가 다른 종목으로 보고 같은 종목을 한 줄 더 추가함)
+ */
+export async function saveCapturedHoldings(accountId: string, holdings: HoldingInput[]): Promise<void> {
+  // normalizeHoldings는 현재가가 0인 행을 숨기므로 시트 원본으로 비교
+  const rows = await gasGet<Holding[]>('getHoldings', { accountId });
+  const sheetTickers = new Map<string, string | number>(rows.map((h) => [padTicker(h.ticker), h.ticker]));
+  await upsertHoldings(
+    accountId,
+    holdings.map((h) => ({ ...h, ticker: sheetTickers.get(padTicker(h.ticker)) ?? h.ticker })),
+  );
+}
+
 /** 계좌 추가 */
 export function addAccount(
   account: Omit<Account, 'accountId' | 'createdAt' | 'updatedAt'>,
