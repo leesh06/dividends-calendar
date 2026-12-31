@@ -10,6 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run dev       # 개발 서버 (localhost:5173)
 npm run build     # tsc -b && vite build
 npm run lint      # eslint
+npm test          # 배당·세금·저장 계산 테스트 (vitest)
 npm run preview   # 빌드 결과 프리뷰
 ```
 
