@@ -101,6 +101,7 @@ function normalizeHoldings(holdings: Holding[]): Holding[] {
       return {
         ...h,
         ticker,
+        sheetTicker: h.ticker,
         quantity: Number(h.quantity) || 0,
         avgPrice,
         currentPrice: isCash && avgPrice > 0 ? avgPrice : currentPrice,
@@ -177,16 +178,49 @@ export async function getDividends(month?: string): Promise<Dividend[]> {
   return normalizeDividends(data);
 }
 
-/** 보유 종목 upsert (OCR 결과 저장) */
+/** 시트에 저장할 보유 종목 (기존 행을 고칠 때 ticker는 Holding.sheetTicker 값) */
+export type HoldingInput = Omit<Holding, 'holdingId' | 'accountId' | 'updatedAt' | 'ticker' | 'sheetTicker'> & {
+  ticker: string | number;
+};
+
+/**
+ * 시트에 처음 넣는 종목코드 (시트가 숫자로 바꿔 저장하는 코드는 처음부터 숫자로 보냄)
+ * 저장은 됐는데 응답만 실패해 자동 재시도될 때, GAS가 방금 넣은 행을 찾지 못해 한 줄 더 추가하는 것 방지
+ */
+function toNewSheetTicker(ticker: string | number): string | number {
+  return /^\d+$/.test(String(ticker)) ? Number(ticker) : ticker;
+}
+
+/** 새 보유 종목 추가 */
+export function insertHolding(accountId: string, holding: HoldingInput): Promise<{ updated: number }> {
+  return upsertHoldings(accountId, [{ ...holding, ticker: toNewSheetTicker(holding.ticker) }]);
+}
+
+/** 보유 종목 upsert (캡처 결과 저장 · 직접 수정) */
 export function upsertHoldings(
   accountId: string,
-  holdings: Omit<Holding, 'holdingId' | 'accountId' | 'updatedAt'>[],
+  holdings: HoldingInput[],
 ): Promise<{ updated: number }> {
   return gasPost<{ updated: number }>({
     action: 'upsertHoldings',
     accountId,
     holdings,
   });
+}
+
+/**
+ * 캡처 결과 저장
+ * 이미 시트에 있는 종목은 시트에 적힌 종목코드 원본으로 보냄
+ * (시트가 '005930'을 숫자 5930으로 저장하면 GAS가 다른 종목으로 보고 같은 종목을 한 줄 더 추가함)
+ */
+export async function saveCapturedHoldings(accountId: string, holdings: HoldingInput[]): Promise<void> {
+  // normalizeHoldings는 현재가가 0인 행을 숨기므로 시트 원본으로 비교
+  const rows = await gasGet<Holding[]>('getHoldings', { accountId });
+  const sheetTickers = new Map<string, string | number>(rows.map((h) => [padTicker(h.ticker), h.ticker]));
+  await upsertHoldings(
+    accountId,
+    holdings.map((h) => ({ ...h, ticker: sheetTickers.get(padTicker(h.ticker)) ?? toNewSheetTicker(h.ticker) })),
+  );
 }
 
 /** 계좌 추가 */
@@ -212,7 +246,7 @@ export function deleteAccount(
 /** 보유 종목 삭제 */
 export function deleteHolding(
   accountId: string,
-  ticker: string,
+  ticker: string | number,
 ): Promise<{ deleted: number }> {
   return gasPost<{ deleted: number }>({
     action: 'deleteHolding',

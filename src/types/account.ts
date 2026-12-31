@@ -23,6 +23,11 @@ export interface Holding {
   holdingId: string;
   accountId: string;
   ticker: string;
+  /**
+   * 시트에 저장된 종목코드 원본 (숫자로 저장돼 앞자리 0이 빠진 경우 포함)
+   * GAS가 타입까지 같아야 같은 종목으로 보므로, 수정·삭제할 때는 이 값을 그대로 보냄
+   */
+  sheetTicker?: string | number;
   name: string;
   quantity: number;
   avgPrice: number;

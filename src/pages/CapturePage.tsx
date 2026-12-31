@@ -1,7 +1,7 @@
 import { useState, useCallback } from 'react';
 import { useAccountStore } from '../stores/accountStore';
 import { useDataStore } from '../stores/dataStore';
-import { parseCapture, upsertHoldings, addAccount, updateQuotes, fetchDividends } from '../services/sheetsApi';
+import { parseCapture, saveCapturedHoldings, addAccount, updateQuotes, fetchDividends } from '../services/sheetsApi';
 import type { CaptureResult } from '../services/sheetsApi';
 import type { Account } from '../types';
 import ImageUploader from '../components/capture/ImageUploader';
@@ -210,7 +210,7 @@ export default function CapturePage() {
         });
       }
 
-      await upsertHoldings(selectedAccountId, mapped);
+      await saveCapturedHoldings(selectedAccountId, mapped);
       syncAfterSave();
       setStatus('saved');
     } catch {

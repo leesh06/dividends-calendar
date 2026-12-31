@@ -5,6 +5,10 @@ import type { Holding, Dividend, Currency } from '../../types';
 import { calcAnnualYield } from '../../utils/dividendEstimator';
 import { useTaxRates } from '../../hooks/useTaxRates';
 import { afterTaxRateOf } from '../../utils/tax';
+import { isCashTicker } from '../../utils/holdings';
+import { useAccountStore } from '../../stores/accountStore';
+import HoldingEditSheet from '../holdings/HoldingEditSheet';
+import HoldingAddSheet from '../holdings/HoldingAddSheet';
 
 interface HoldingsListProps {
   holdings: Holding[];
@@ -35,6 +39,28 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
   const { format, convert } = useCurrency();
   const [sortMode, setSortMode] = useState<SortMode>('value');
   const rates = useTaxRates();
+  const accounts = useAccountStore((s) => s.accounts);
+  const [editing, setEditing] = useState<Holding | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
+
+  /** 같은 종목이 여러 계좌에 있으면 어느 계좌 것인지 구분할 이름 */
+  const accountNameMap = useMemo(() => {
+    const names = new Map(accounts.map((a) => [a.accountId, a.accountName]));
+    const counts = new Map<string, number>();
+    holdings.forEach((h) => counts.set(h.ticker, (counts.get(h.ticker) ?? 0) + 1));
+    return new Map(
+      holdings
+        .filter((h) => (counts.get(h.ticker) ?? 0) > 1)
+        .map((h) => [h.holdingId, names.get(h.accountId) ?? '']),
+    );
+  }, [holdings, accounts]);
+
+  /** 이름 아래 작은 줄: 종목코드 · 수량 · (필요하면) 계좌 이름 */
+  function describe(h: Holding): string {
+    const parts = isCashTicker(h.ticker) ? ['예수금'] : [h.ticker, `${formatNumber(h.quantity)}주`];
+    const accountName = accountNameMap.get(h.holdingId);
+    return (accountName ? [...parts, accountName] : parts).join(' · ');
+  }
 
   // 종목별 수익률 미리 계산 (정렬용)
   const yieldMap = useMemo(() => {
@@ -61,7 +87,7 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
     return sorted;
   }, [holdings, sortMode, yieldMap, convert]);
 
-  if (holdings.length === 0) return null;
+  if (accounts.length === 0) return null;
 
   return (
     <div>
@@ -73,6 +99,13 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
           <span className="text-xs text-dark-text-muted">
             {holdings.length}개
           </span>
+          <button
+            type="button"
+            onClick={() => setIsAdding(true)}
+            className="min-h-9 px-2 text-xs font-medium text-accent"
+          >
+            + 추가
+          </button>
         </div>
 
         {/* 정렬 토글 */}
@@ -102,12 +135,15 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
             label: '??',
             gradient: 'from-gray-500 to-gray-600',
           };
-          const isCash = holding.ticker.startsWith('CASH');
+          const isCash = isCashTicker(holding.ticker);
 
           return (
-            <div
+            <button
+              type="button"
               key={holding.holdingId}
-              className="group relative bg-dark-surface rounded-2xl border border-dark-border/60 overflow-hidden hover:border-dark-border hover:shadow-md hover:shadow-black/10 transition-all duration-200"
+              onClick={() => setEditing(holding)}
+              aria-label={`${holding.name} 수정`}
+              className="group relative block w-full text-left bg-dark-surface rounded-2xl border border-dark-border/60 overflow-hidden hover:border-dark-border hover:shadow-md hover:shadow-black/10 transition-all duration-200"
               style={{ animationDelay: `${index * 30}ms` }}
             >
               {/* 좌측 마켓 인디케이터 바 */}
@@ -131,15 +167,9 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
                       <p className="text-sm font-semibold text-dark-text truncate leading-tight">
                         {holding.name}
                       </p>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className="text-xs font-medium text-dark-text-muted">
-                          {holding.ticker}
-                        </span>
-                        <span className="text-dark-border">·</span>
-                        <span className="text-xs text-dark-text-muted">
-                          {formatNumber(holding.quantity)}주
-                        </span>
-                      </div>
+                      <p className="text-xs text-dark-text-muted mt-0.5 truncate tabular-nums">
+                        {describe(holding)}
+                      </p>
                     </div>
                   </div>
 
@@ -171,7 +201,7 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
                   </div>
                 )}
               </div>
-            </div>
+            </button>
           );
         })}
 
@@ -187,9 +217,12 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
               };
 
               return (
-                <div
+                <button
+                  type="button"
                   key={holding.holdingId}
-                  className="flex items-center justify-between px-3 py-2 bg-dark-surface/60 hover:bg-dark-surface transition-colors"
+                  onClick={() => setEditing(holding)}
+                  aria-label={`${holding.name} 수정`}
+                  className="flex w-full text-left items-center justify-between px-3 py-2 bg-dark-surface/60 hover:bg-dark-surface transition-colors"
                 >
                   <div className="flex items-center gap-2 min-w-0 flex-1">
                     <div
@@ -203,11 +236,9 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
                       <p className="text-xs font-medium text-dark-text truncate">
                         {holding.name}
                       </p>
-                      {!holding.ticker.startsWith('CASH') && (
-                        <p className="text-[11px] text-dark-text-muted tabular-nums">
-                          {holding.ticker} · {formatNumber(holding.quantity)}주
-                        </p>
-                      )}
+                      <p className="text-[11px] text-dark-text-muted truncate tabular-nums">
+                        {describe(holding)}
+                      </p>
                     </div>
                   </div>
                   <div className="text-right ml-2 flex-shrink-0 tabular-nums">
@@ -220,12 +251,15 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
                       </p>
                     )}
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
         )}
       </div>
+
+      {editing && <HoldingEditSheet holding={editing} onClose={() => setEditing(null)} />}
+      {isAdding && <HoldingAddSheet onClose={() => setIsAdding(false)} />}
     </div>
   );
 }
