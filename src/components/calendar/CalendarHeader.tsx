@@ -5,7 +5,7 @@ interface CalendarHeaderProps {
   onNextMonth: () => void;
 }
 
-/** 캘린더 헤더: ◀ 2026.03 ▶ */
+/** 캘린더 헤더: ◀ 2026년 3월 ▶ */
 export default function CalendarHeader({
   year,
   month,
@@ -13,23 +13,27 @@ export default function CalendarHeader({
   onNextMonth,
 }: CalendarHeaderProps) {
   return (
-    <div className="flex items-center justify-start gap-3">
+    <div className="flex items-center -ml-3">
       <button
+        type="button"
+        aria-label="이전 달"
         onClick={onPrevMonth}
-        className="w-8 h-8 flex items-center justify-center text-dark-text-secondary hover:text-dark-text transition-colors"
+        className="w-11 h-11 flex items-center justify-center text-dark-text-secondary hover:text-dark-text transition-colors"
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
         </svg>
       </button>
 
-      <h2 className="text-page-title text-dark-text">
-        {year}.{String(month).padStart(2, '0')}
-      </h2>
+      <h1 className="text-page-title text-dark-text whitespace-nowrap">
+        {year}년 {month}월
+      </h1>
 
       <button
+        type="button"
+        aria-label="다음 달"
         onClick={onNextMonth}
-        className="w-8 h-8 flex items-center justify-center text-dark-text-secondary hover:text-dark-text transition-colors"
+        className="w-11 h-11 flex items-center justify-center text-dark-text-secondary hover:text-dark-text transition-colors"
       >
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />

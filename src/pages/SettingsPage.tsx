@@ -146,7 +146,7 @@ export default function SettingsPage() {
           <h3 className="text-sm font-medium text-dark-text-secondary">계좌 관리</h3>
           <button
             onClick={() => setShowAddForm(!showAddForm)}
-            className="text-xs text-accent font-medium"
+            className="min-h-11 px-2 -mr-2 text-sm text-accent font-semibold"
           >
             {showAddForm ? '취소' : '+ 추가'}
           </button>
@@ -183,7 +183,7 @@ export default function SettingsPage() {
             <button
               onClick={handleAddAccount}
               disabled={!newName.trim()}
-              className="w-full py-2 rounded-xl bg-accent text-white text-sm font-medium disabled:opacity-50"
+              className="w-full min-h-11 rounded-xl bg-accent text-on-accent text-sm font-medium disabled:opacity-50"
             >
               계좌 추가
             </button>
@@ -201,25 +201,22 @@ export default function SettingsPage() {
             {accounts.filter((acc) => acc.accountId && acc.accountName).map((acc) => (
               <Card key={acc.accountId} className="!p-3">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className={`w-2 h-2 rounded-full ${acc.broker === '키움증권' ? 'bg-us-stock' : 'bg-kr-stock'}`} />
-                    <div>
-                      <p className="text-sm font-medium text-dark-text">{acc.accountName}</p>
-                      <p className="text-xs text-dark-text-muted">{acc.broker} · {acc.currency}</p>
-                    </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-dark-text truncate">{acc.accountName}</p>
+                    <p className="text-xs text-dark-text-muted">{acc.broker} · {acc.currency}</p>
                   </div>
                   {confirmDeleteId === acc.accountId ? (
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => handleDeleteAccount(acc.accountId)}
                         disabled={deletingId === acc.accountId}
-                        className="text-[11px] px-2 py-0.5 rounded bg-red-500/20 text-red-400 font-medium disabled:opacity-50"
+                        className="min-h-11 px-4 text-sm rounded-xl bg-red-500/20 text-red-400 font-medium disabled:opacity-50"
                       >
                         {deletingId === acc.accountId ? '삭제중...' : '확인'}
                       </button>
                       <button
                         onClick={() => setConfirmDeleteId(null)}
-                        className="text-[11px] px-2 py-0.5 rounded bg-dark-border/50 text-dark-text-muted font-medium"
+                        className="min-h-11 px-4 text-sm rounded-xl bg-dark-border/50 text-dark-text-muted font-medium"
                       >
                         취소
                       </button>
@@ -227,7 +224,7 @@ export default function SettingsPage() {
                   ) : (
                     <button
                       onClick={() => setConfirmDeleteId(acc.accountId)}
-                      className="text-[11px] text-dark-text-muted hover:text-red-400 transition-colors"
+                      className="min-h-11 px-3 -mr-3 text-sm text-dark-text-secondary hover:text-red-400 transition-colors"
                     >
                       삭제
                     </button>
@@ -243,7 +240,7 @@ export default function SettingsPage() {
                 </div>
               </Card>
             ))}
-            <p className="text-[10px] text-dark-text-muted px-1">
+            <p className="text-xs text-dark-text-muted px-1">
               연금·ISA 계좌는 분배금 입금 시 세금을 떼지 않는 것으로 계산하고, 나머지 계좌는 15.4%를 적용합니다.
             </p>
           </div>
@@ -277,12 +274,12 @@ export default function SettingsPage() {
               환율: {rate > 0 ? `1 USD = ${rate.toFixed(2)} KRW` : '미동기화'}
             </p>
             {lastUpdated && (
-              <p className="text-[10px] text-dark-text-muted mt-0.5">
+              <p className="text-xs text-dark-text-muted mt-0.5">
                 환율 갱신: {lastUpdated}
               </p>
             )}
             {lastFetchedAt && (
-              <p className="text-[10px] text-dark-text-muted mt-0.5">
+              <p className="text-xs text-dark-text-muted mt-0.5">
                 데이터 갱신: {formatFetchedAt(lastFetchedAt)}
               </p>
             )}
@@ -290,7 +287,7 @@ export default function SettingsPage() {
           <button
             onClick={handleSync}
             disabled={isSyncing}
-            className="px-3 py-1.5 rounded-lg bg-dark-border text-xs text-dark-text-secondary hover:text-dark-text transition-colors disabled:opacity-50"
+            className="shrink-0 min-h-11 px-4 rounded-xl bg-dark-border text-sm font-medium text-dark-text transition-colors disabled:opacity-50"
           >
             {isSyncing ? '동기화 중...' : '새로고침'}
           </button>
@@ -314,7 +311,7 @@ export default function SettingsPage() {
           <button
             onClick={handleFetchDividends}
             disabled={isFetchingDividends}
-            className="px-3 py-1.5 rounded-lg bg-dark-border text-xs text-dark-text-secondary hover:text-dark-text transition-colors disabled:opacity-50"
+            className="shrink-0 min-h-11 px-4 rounded-xl bg-dark-border text-sm font-medium text-dark-text transition-colors disabled:opacity-50"
           >
             {isFetchingDividends ? '수집 중...' : '수집하기'}
           </button>
@@ -340,13 +337,13 @@ export default function SettingsPage() {
               <button
                 onClick={handleResetAll}
                 disabled={isResetting}
-                className="text-[11px] px-2.5 py-1 rounded bg-red-500/20 text-red-400 font-medium disabled:opacity-50"
+                className="min-h-11 px-4 text-sm rounded-xl bg-red-500/20 text-red-400 font-medium disabled:opacity-50"
               >
                 {isResetting ? '처리중...' : '확인'}
               </button>
               <button
                 onClick={() => setConfirmReset(false)}
-                className="text-[11px] px-2.5 py-1 rounded bg-dark-border/50 text-dark-text-muted font-medium"
+                className="min-h-11 px-4 text-sm rounded-xl bg-dark-border/50 text-dark-text-muted font-medium"
               >
                 취소
               </button>
@@ -354,7 +351,7 @@ export default function SettingsPage() {
           ) : (
             <button
               onClick={() => setConfirmReset(true)}
-              className="px-3 py-1.5 rounded-lg bg-red-500/10 text-xs text-red-400 font-medium hover:bg-red-500/20 transition-colors shrink-0"
+              className="min-h-11 px-4 rounded-xl bg-red-500/10 text-sm text-red-400 font-medium hover:bg-red-500/20 transition-colors shrink-0"
             >
               초기화
             </button>

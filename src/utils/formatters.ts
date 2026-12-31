@@ -9,6 +9,8 @@ export const STATUS_LABELS = {
   upcoming: '예상',
 } as const;
 
+export type StatusLabel = typeof STATUS_LABELS[keyof typeof STATUS_LABELS];
+
 /** 통화 포맷 */
 export function formatCurrency(amount: number, currency: Currency): string {
   return new Intl.NumberFormat(LOCALE, {
@@ -18,6 +20,20 @@ export function formatCurrency(amount: number, currency: Currency): string {
     minimumFractionDigits: currency === 'KRW' ? 0 : 2,
     maximumFractionDigits: currency === 'KRW' ? 0 : 2,
   }).format(amount);
+}
+
+const TEN_THOUSAND = 10000;
+const THOUSAND = 1000;
+
+/** 좁은 칸에 넣는 축약 금액 (통화 기호 없음, 1 미만은 빈 문자열) */
+export function formatShortAmount(n: number, currency: Currency): string {
+  if (n < 1) return '';
+  if (currency === 'USD') {
+    return n >= THOUSAND ? `${(n / THOUSAND).toFixed(1)}k` : String(Math.round(n));
+  }
+  if (n >= TEN_THOUSAND) return `${Math.round(n / TEN_THOUSAND)}만`;
+  if (n >= THOUSAND) return `${Math.round(n / THOUSAND)}천`;
+  return String(Math.round(n));
 }
 
 /** 날짜 포맷 (YYYY-MM-DD) */
@@ -37,15 +53,20 @@ export function formatDividendStatus(
   status: DividendStatus,
   date: string,
   today: Date = new Date(),
-): string {
+): StatusLabel {
   if (status === 'actual') return STATUS_LABELS.actual;
   return date <= formatDate(today) ? STATUS_LABELS.pending : STATUS_LABELS.upcoming;
 }
 
 /** 상태 문구별 금액 */
 export interface StatusAmount {
-  label: string;
+  label: StatusLabel;
   amount: number;
+}
+
+/** 상태 구분 없이 모두 합산 */
+export function sumAmounts(items: StatusAmount[]): number {
+  return items.reduce((sum, item) => sum + item.amount, 0);
 }
 
 /** 상태 문구별 합계 (확정 → 금액 확인 중 → 예상 순, 0원은 제외) */

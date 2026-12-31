@@ -71,7 +71,7 @@ export default function CashForm({ accountId, currency, isSaving, submit }: Cash
         <span className="text-dark-text">
           {formatCurrency(balance, currency)}
           {next !== null && !isShort && (
-            <span className="font-bold text-warm"> → {formatCurrency(next, currency)}</span>
+            <span className="font-bold"> → {formatCurrency(next, currency)}</span>
           )}
         </span>
       </div>

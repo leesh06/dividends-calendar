@@ -121,7 +121,7 @@ function StockAddForm({ accountId, isSaving, submit }: StockAddFormProps) {
           className={FIELD_CLASS}
         />
         {isDuplicate && (
-          <span className="block text-xs text-warm mt-1.5">
+          <span className="block text-xs text-red-400 mt-1.5">
             이 계좌에 이미 있는 종목입니다. 보유 종목 목록에서 눌러 수량을 고쳐주세요.
           </span>
         )}

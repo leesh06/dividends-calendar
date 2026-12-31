@@ -1,89 +1,57 @@
+import { formatShortAmount, STATUS_LABELS } from '../../utils/formatters';
+import type { StatusAmount, StatusLabel } from '../../utils/formatters';
+import { STATUS_STYLES } from '../../utils/statusStyles';
 import type { Currency } from '../../types';
 
 interface DayCellProps {
   day: number;
-  isCurrentMonth: boolean;
   isToday: boolean;
   isSelected: boolean;
-  /** 확정 배당 세후 합계 */
-  confirmedAmount: number;
-  /** 금액 확인 중·예상 배당 세후 합계 */
-  unconfirmedAmount: number;
+  /** 그날 배당 세후 합계 (상태별) */
+  amounts: StatusAmount[];
   currency: Currency;
   onClick: () => void;
 }
 
-/** 캘린더 개별 날짜 셀 — 도트 + 금액 표시 (확정=노란색, 금액 확인 중·예상=파란색) */
-export default function DayCell({
-  day,
-  isCurrentMonth,
-  isToday,
-  isSelected,
-  confirmedAmount,
-  unconfirmedAmount,
-  currency,
-  onClick,
-}: DayCellProps) {
-  // 같은 날 확정과 미확정이 섞이면 색을 나눠 각각 표시
-  const amounts = [
-    { key: 'confirmed', value: confirmedAmount, dot: 'bg-amber-400', text: 'text-amber-400' },
-    { key: 'unconfirmed', value: unconfirmedAmount, dot: 'bg-blue-400', text: 'text-blue-400' },
-  ].filter((a) => a.value > 0);
+/** 채운 배경 위에서만 어두운 글자 */
+function amountTextColor(label: StatusLabel): string {
+  return label === STATUS_LABELS.actual ? 'text-on-accent' : 'text-dividend';
+}
+
+/** 캘린더 날짜 칸 (금액 칸의 모양으로 확정·금액 확인 중·예상 구분) */
+export default function DayCell({ day, isToday, isSelected, amounts, currency, onClick }: DayCellProps) {
+  const hasDividend = amounts.length > 0;
 
   return (
     <button
+      type="button"
       onClick={onClick}
-      disabled={!isCurrentMonth}
-      className={`
-        relative flex flex-col items-center pt-1.5 pb-1 min-h-[56px] rounded-xl transition-colors
-        ${isCurrentMonth ? 'hover:bg-dark-surface' : 'opacity-20 pointer-events-none'}
-        ${isSelected ? 'bg-amber-500/15 ring-1 ring-amber-500/30' : ''}
-      `}
+      disabled={!hasDividend}
+      className={`flex flex-col items-center gap-1 min-h-14 rounded-lg ${
+        isSelected ? 'bg-dark-surface' : ''
+      }`}
     >
-      {/* 날짜 숫자 */}
       <span
-        className={`text-sm font-semibold mb-1 w-7 h-7 flex items-center justify-center rounded-full ${
-          isSelected
-            ? 'bg-amber-500 text-white'
-            : isToday
-              ? 'text-emerald-400 font-bold border border-emerald-400'
-              : isCurrentMonth
-                ? 'text-dark-text'
-                : 'text-dark-text-muted'
+        className={`w-6 h-6 flex items-center justify-center rounded-full text-sm ${
+          isToday
+            ? 'bg-accent text-on-accent font-extrabold'
+            : hasDividend
+              ? 'text-dark-text font-semibold'
+              : 'text-dark-text-secondary font-medium'
         }`}
       >
         {day}
       </span>
-
-      {amounts.length > 0 && (
-        <div className="flex gap-0.5 mb-0.5">
-          {amounts.map((a) => (
-            <div key={a.key} className={`w-1.5 h-1.5 rounded-full ${a.dot}`} />
-          ))}
-        </div>
-      )}
-
-      {/* 금액 (축약) */}
       {amounts.map((a) => (
-        <span key={a.key} className={`text-[11px] font-medium leading-tight ${a.text}`}>
-          {formatShort(a.value, currency)}
+        <span
+          key={a.label}
+          className={`w-full h-6 flex items-center justify-center rounded-md text-[13px] font-bold tracking-tight whitespace-nowrap tabular-nums ${
+            STATUS_STYLES[a.label]} ${amountTextColor(a.label)}`}
+        >
+          {currency === 'USD' && a.amount >= 1 && '$'}
+          {formatShortAmount(a.amount, currency)}
         </span>
       ))}
     </button>
   );
-}
-
-/** 금액 축약 표시 */
-function formatShort(n: number, currency: Currency): string {
-  if (currency === 'USD') {
-    if (n >= 1000) return `$${(n / 1000).toFixed(1)}k`;
-    if (n >= 1) return `$${Math.round(n)}`;
-    return '';
-  }
-  const TEN_THOUSAND = 10000;
-  const THOUSAND = 1000;
-  if (n >= TEN_THOUSAND) return `${Math.round(n / TEN_THOUSAND)}만`;
-  if (n >= THOUSAND) return `${(n / THOUSAND).toFixed(0)}천`;
-  if (n >= 1) return Math.round(n).toString();
-  return '';
 }

@@ -23,6 +23,11 @@ export function detectMarket(ticker: string): Market | null {
   return US_TICKER_PATTERN.test(ticker) ? 'US' : null;
 }
 
+/** 목록에 보여줄 이름: 미국 종목은 티커, 국내 종목·예수금은 이름 */
+export function displayName(ticker: string, name: string): string {
+  return detectMarket(ticker) === 'US' ? ticker : name;
+}
+
 /** 계좌의 해당 통화 예수금 */
 export function findCash(holdings: Holding[], accountId: string, currency: Currency): Holding | undefined {
   return holdings.find(

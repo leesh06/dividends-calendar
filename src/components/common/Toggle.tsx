@@ -18,7 +18,7 @@ export default function Toggle({ active, onToggle, label, size = 'md' }: ToggleP
     <button
       type="button"
       onClick={onToggle}
-      className="flex items-center gap-2"
+      className="flex items-center gap-2 min-h-11"
       role="switch"
       aria-checked={active}
     >
@@ -29,7 +29,9 @@ export default function Toggle({ active, onToggle, label, size = 'md' }: ToggleP
         }`}
       >
         <div
-          className={`${s.thumb} rounded-full bg-white absolute top-0.5 left-0.5 transition-transform duration-200`}
+          className={`${s.thumb} rounded-full absolute top-0.5 left-0.5 transition-transform duration-200 ${
+            active ? 'bg-on-accent' : 'bg-white'
+          }`}
           style={{ transform: active ? s.translate : 'translateX(0)' }}
         />
       </div>

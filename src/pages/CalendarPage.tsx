@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import { useAccountStore } from '../stores/accountStore';
 import { useHoldings } from '../hooks/useHoldings';
 import { useDividends } from '../hooks/useDividends';
@@ -8,14 +8,18 @@ import CalendarHeader from '../components/calendar/CalendarHeader';
 import CalendarGrid from '../components/calendar/CalendarGrid';
 import MonthlyDividendList from '../components/calendar/MonthlyDividendList';
 import DayDetailSheet from '../components/calendar/DayDetailSheet';
+import CurrencyToggle from '../components/common/CurrencyToggle';
+import StatusBreakdown from '../components/common/StatusBreakdown';
 import Spinner from '../components/common/Spinner';
+import { formatCurrency, formatDividendStatus, sumAmounts, sumByStatusLabel } from '../utils/formatters';
 
 export default function CalendarPage() {
   const { selectedAccountIds } = useAccountStore();
-  const { rate } = useExchangeRate();
-  const { currentCurrency, toggle } = useCurrency();
+  useExchangeRate(); // 앱을 열 때 환율 갱신
+  const { currentCurrency, convert } = useCurrency();
 
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth() + 1;
 
@@ -24,7 +28,20 @@ export default function CalendarPage() {
     selectedAccountIds, currentDate, holdings,
   );
 
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  /** 이 달의 배당 (날짜순) */
+  const monthEvents = useMemo(() => {
+    const prefix = `${year}-${String(month).padStart(2, '0')}`;
+    return [...calendarEvents.values()]
+      .filter((e) => e.date.startsWith(prefix))
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [calendarEvents, year, month]);
+
+  const breakdown = sumByStatusLabel(monthEvents.flatMap((e) => e.dividends.map((d) => ({
+    label: formatDividendStatus(d.status, e.date),
+    amount: convert(d.netAmount, d.currency),
+  }))));
+  const monthlyTotal = sumAmounts(breakdown);
+
   const selectedEvent = selectedDate ? calendarEvents.get(selectedDate) : undefined;
 
   const handlePrevMonth = useCallback(() => {
@@ -50,28 +67,22 @@ export default function CalendarPage() {
   }
 
   return (
-    <div className="px-4 py-5">
-      {/* 헤더 + 통화 토글 */}
-      <div className="flex items-center justify-between mb-1">
+    <div className="px-4 py-5 space-y-5">
+      <div className="flex items-start justify-between">
         <CalendarHeader
           year={year}
           month={month}
           onPrevMonth={handlePrevMonth}
           onNextMonth={handleNextMonth}
         />
-        <div className="text-right">
-          <button
-            onClick={toggle}
-            className="px-3 py-1.5 rounded-full bg-dark-surface border border-dark-border text-xs font-medium text-dark-text-secondary hover:text-dark-text transition-colors"
-          >
-            {currentCurrency}
-          </button>
-          {rate > 0 && (
-            <p className="text-[10px] text-dark-text-muted mt-1">
-              $1 = ₩{rate.toLocaleString()}
-            </p>
-          )}
-        </div>
+        <CurrencyToggle />
+      </div>
+
+      <div className="flex items-baseline justify-between">
+        <span className="text-[15px] text-dark-text-secondary whitespace-nowrap">{month}월 배당 (세후)</span>
+        <span className="text-[1.75rem] leading-tight font-extrabold tracking-tight text-dividend tabular-nums">
+          {formatCurrency(monthlyTotal, currentCurrency)}
+        </span>
       </div>
 
       <CalendarGrid
@@ -82,15 +93,14 @@ export default function CalendarPage() {
         onDayClick={handleDayClick}
       />
 
-      {/* 구분선 */}
-      <div className="border-t border-dark-border mt-3" />
-
-      {/* 월간 배당 목록 */}
-      <MonthlyDividendList
-        events={calendarEvents}
-        year={year}
-        month={month}
-      />
+      {monthEvents.length > 0 ? (
+        <>
+          <StatusBreakdown items={breakdown} currency={currentCurrency} />
+          <MonthlyDividendList events={monthEvents} />
+        </>
+      ) : (
+        <p className="py-8 text-center text-sm text-dark-text-muted">이 달에는 배당 내역이 없습니다</p>
+      )}
 
       {/* 배당이 있는 날짜를 누르면 상세 시트 */}
       {selectedDate && selectedEvent && (

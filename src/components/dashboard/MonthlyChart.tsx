@@ -1,138 +1,89 @@
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  ResponsiveContainer,
-  Cell,
-  Tooltip,
-} from 'recharts';
-import Card from '../common/Card';
+import { useState } from 'react';
 import { MONTH_LABELS } from '../../utils/constants';
-import { formatNumber } from '../../utils/formatters';
+import { formatCurrency, formatShortAmount, sumAmounts } from '../../utils/formatters';
+import type { StatusAmount } from '../../utils/formatters';
+import { STATUS_STYLES } from '../../utils/statusStyles';
 import type { Currency } from '../../types';
+
+export interface MonthlyDividendData {
+  month: number;
+  /** 확정 → 금액 확인 중 → 예상 순 */
+  items: StatusAmount[];
+}
 
 interface MonthlyChartProps {
   data: MonthlyDividendData[];
+  year: number;
   currentMonth: number;
   currency: Currency;
 }
 
-export interface MonthlyDividendData {
-  month: number;
-  actual: number;
-  estimated: number;
-  lastYear: number;
-}
+/** 가장 긴 막대 높이 (px) */
+const MAX_BAR_HEIGHT = 112;
+/** 막대 위 금액과 아래 달 숫자가 차지하는 높이 (px) */
+const LABEL_HEIGHT = 48;
 
-const BAR_RADIUS = 4;
-const CHART_HEIGHT = 180;
-const ACTUAL_COLOR = '#4F8EF7';
-const ESTIMATED_COLOR = 'rgba(79, 142, 247, 0.35)';
-
-/** 커스텀 툴팁 */
-function CustomTooltip({ active, payload, label, currencySymbol, currentMonth }: {
-  active?: boolean;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  payload?: any[];
-  label?: string;
-  currencySymbol: string;
-  currentMonth: number;
-}) {
-  if (!active || !payload) return null;
-
-  const actual = payload.find((p) => p.dataKey === 'actual')?.value || 0;
-  const estimated = payload.find((p) => p.dataKey === 'estimated')?.value || 0;
-  const thisYear = actual + estimated;
-  const lastYear = payload[0]?.payload?.lastYear || 0;
-  const month = payload[0]?.payload?.monthNum || 0;
-
-  const isPast = month <= currentMonth;
+/** 월별 배당금 막대 차트 (달을 누르면 아래에 상세 금액 표시) */
+export default function MonthlyChart({ data, year, currentMonth, currency }: MonthlyChartProps) {
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const max = Math.max(...data.map((d) => sumAmounts(d.items)), 1);
+  const selected = data[selectedMonth - 1];
 
   return (
-    <div className="bg-dark-surface border border-dark-border rounded-lg px-3 py-2 text-xs">
-      <p className="text-white font-medium mb-1">{label}</p>
-      {isPast ? (
-        <>
-          <p className="text-blue-400">
-            올해: {currencySymbol}{formatNumber(thisYear)}
-          </p>
-          {estimated > 0 && (
-            <p className="text-blue-300/60">
-              이 중 금액 미확정: {currencySymbol}{formatNumber(estimated)}
-            </p>
-          )}
-          {lastYear > 0 && (
-            <p className="text-dark-text-muted">
-              작년: {currencySymbol}{formatNumber(lastYear)}
-            </p>
-          )}
-        </>
-      ) : (
-        <p className="text-blue-300/60">
-          예상: {currencySymbol}{formatNumber(thisYear)}
-        </p>
-      )}
-    </div>
-  );
-}
-
-export default function MonthlyChart({ data, currentMonth, currency }: MonthlyChartProps) {
-  const chartData = data.map((d) => ({
-    name: MONTH_LABELS[d.month - 1],
-    monthNum: d.month,
-    actual: d.actual,
-    estimated: d.estimated,
-    lastYear: d.lastYear,
-    total: d.actual + d.estimated,
-    isCurrent: d.month === currentMonth,
-  }));
-
-  const currencySymbol = currency === 'KRW' ? '₩' : '$';
-
-  return (
-    <Card>
-      <div className="flex items-center justify-between mb-3">
-        <h3 className="text-section-heading">월별 배당금</h3>
-        <div className="flex items-center gap-3 text-[11px] text-dark-text-muted">
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ACTUAL_COLOR }} />확정
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ESTIMATED_COLOR }} />미확정
-          </span>
-        </div>
+    <section>
+      <div className="flex items-baseline justify-between mb-2">
+        <h2 className="text-section-heading">월별 배당금</h2>
+        <span className="text-[13px] text-dark-text-secondary">{year}년</span>
       </div>
-      <ResponsiveContainer width="100%" height={CHART_HEIGHT}>
-        <BarChart data={chartData} barCategoryGap="20%">
-          <XAxis
-            dataKey="name"
-            axisLine={false}
-            tickLine={false}
-            tick={{ fill: '#cbd5e1', fontSize: 10 }}
-          />
-          <YAxis hide />
-          <Tooltip
-            cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-            content={<CustomTooltip currencySymbol={currencySymbol} currentMonth={currentMonth} />}
-          />
-          <Bar dataKey="actual" stackId="div" radius={[0, 0, 0, 0]} name="확정">
-            {chartData.map((_entry, idx) => (
-              <Cell key={idx} fill={ACTUAL_COLOR} />
-            ))}
-          </Bar>
-          <Bar dataKey="estimated" stackId="div" radius={[BAR_RADIUS, BAR_RADIUS, 0, 0]} name="예상">
-            {chartData.map((entry, idx) => (
-              <Cell
-                key={idx}
-                fill={ESTIMATED_COLOR}
-                stroke={entry.isCurrent ? ACTUAL_COLOR : 'none'}
-                strokeWidth={entry.isCurrent ? 1 : 0}
-              />
-            ))}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
-    </Card>
+
+      <div className="grid grid-cols-12">
+        {data.map((d) => {
+          const total = sumAmounts(d.items);
+          const isSelected = d.month === selectedMonth;
+          return (
+            <button
+              key={d.month}
+              type="button"
+              aria-pressed={isSelected}
+              aria-label={`${MONTH_LABELS[d.month - 1]} ${formatCurrency(total, currency)}`}
+              onClick={() => setSelectedMonth(d.month)}
+              className={`flex flex-col justify-end gap-1 pt-1 rounded-lg ${isSelected ? 'bg-dark-surface' : ''}`}
+              style={{ minHeight: MAX_BAR_HEIGHT + LABEL_HEIGHT }}
+            >
+              <span className={`text-[11px] text-center tracking-tighter whitespace-nowrap tabular-nums ${
+                isSelected ? 'font-bold text-dark-text' : 'text-dark-text-secondary'
+              }`}>
+                {formatShortAmount(total, currency)}
+              </span>
+              <span className="flex flex-col-reverse gap-0.5 px-[3px]">
+                {d.items.map((item) => (
+                  <span
+                    key={item.label}
+                    className={`block rounded ${STATUS_STYLES[item.label]}`}
+                    style={{ height: (item.amount / max) * MAX_BAR_HEIGHT }}
+                  />
+                ))}
+              </span>
+              <span className={`text-xs text-center leading-5 ${
+                isSelected ? 'font-bold text-dark-text' : 'text-dark-text-muted'
+              }`}>
+                {d.month}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-3 text-[13px] tabular-nums">
+        <span className="font-bold text-dark-text">{MONTH_LABELS[selectedMonth - 1]}</span>
+        {selected.items.map((item) => (
+          <span key={item.label} className="flex items-center gap-1.5 text-dark-text-secondary">
+            <span className={`w-3 h-3 rounded-[3px] ${STATUS_STYLES[item.label]}`} />
+            {item.label} {formatCurrency(item.amount, currency)}
+          </span>
+        ))}
+        {selected.items.length === 0 && <span className="text-dark-text-muted">배당 없음</span>}
+      </div>
+    </section>
   );
 }
