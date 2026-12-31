@@ -101,6 +101,7 @@ function normalizeHoldings(holdings: Holding[]): Holding[] {
       return {
         ...h,
         ticker,
+        sheetTicker: h.ticker,
         quantity: Number(h.quantity) || 0,
         avgPrice,
         currentPrice: isCash && avgPrice > 0 ? avgPrice : currentPrice,
@@ -177,10 +178,15 @@ export async function getDividends(month?: string): Promise<Dividend[]> {
   return normalizeDividends(data);
 }
 
-/** 보유 종목 upsert (OCR 결과 저장) */
+/** 시트에 저장할 보유 종목 (기존 행을 고칠 때 ticker는 Holding.sheetTicker 값) */
+export type HoldingInput = Omit<Holding, 'holdingId' | 'accountId' | 'updatedAt' | 'ticker' | 'sheetTicker'> & {
+  ticker: string | number;
+};
+
+/** 보유 종목 upsert (캡처 결과 저장 · 직접 수정) */
 export function upsertHoldings(
   accountId: string,
-  holdings: Omit<Holding, 'holdingId' | 'accountId' | 'updatedAt'>[],
+  holdings: HoldingInput[],
 ): Promise<{ updated: number }> {
   return gasPost<{ updated: number }>({
     action: 'upsertHoldings',
@@ -212,7 +218,7 @@ export function deleteAccount(
 /** 보유 종목 삭제 */
 export function deleteHolding(
   accountId: string,
-  ticker: string,
+  ticker: string | number,
 ): Promise<{ deleted: number }> {
   return gasPost<{ deleted: number }>({
     action: 'deleteHolding',
