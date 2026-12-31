@@ -7,6 +7,7 @@ import { useExchangeRate } from '../hooks/useExchangeRate';
 import { useUpcomingDividends } from '../hooks/useUpcomingDividends';
 import AccountSelector from '../components/dashboard/AccountSelector';
 import SummaryCard from '../components/dashboard/SummaryCard';
+import TotalAsset from '../components/dashboard/TotalAsset';
 import MonthlyChart from '../components/dashboard/MonthlyChart';
 import type { MonthlyDividendData } from '../components/dashboard/MonthlyChart';
 import UpcomingDividends from '../components/dashboard/UpcomingDividends';
@@ -133,14 +134,16 @@ export default function DashboardPage() {
     <div className="px-4 py-5 space-y-7">
       <AccountSelector allHoldings={allHoldingsData} />
 
-      <SummaryCard
-        monthlyBreakdown={monthlyData[currentMonth - 1].items}
-        annualDividend={annualDividend}
-        dividendYield={dividendYield}
-        totalAsset={totalAsset}
-        currency={currentCurrency}
-        monthLabel={MONTH_LABELS[currentMonth - 1]}
-      />
+      <div className="space-y-4">
+        <TotalAsset amount={totalAsset} currency={currentCurrency} />
+        <SummaryCard
+          monthlyBreakdown={monthlyData[currentMonth - 1].items}
+          annualDividend={annualDividend}
+          dividendYield={dividendYield}
+          currency={currentCurrency}
+          monthLabel={MONTH_LABELS[currentMonth - 1]}
+        />
+      </div>
 
       {upcoming.length > 0 && (
         <UpcomingDividends items={upcoming} currency={currentCurrency} />
