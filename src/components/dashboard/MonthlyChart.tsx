@@ -23,6 +23,18 @@ const MAX_BAR_HEIGHT = 112;
 /** 막대 위 금액과 아래 달 숫자가 차지하는 높이 (px) */
 const LABEL_HEIGHT = 48;
 
+const TEN_THOUSAND = 10000;
+/** 이 값(만원) 이상이면 소수점 생략 */
+const WHOLE_MAN = 10;
+
+/** 막대 위 금액: 칸이 좁아 원화는 만원 단위 숫자만 표시 */
+function formatBarAmount(amount: number, currency: Currency): string {
+  if (currency === 'USD') return formatShortAmount(amount, currency);
+  if (amount < 1) return '';
+  const man = amount / TEN_THOUSAND;
+  return String(man >= WHOLE_MAN ? Math.round(man) : Number(man.toFixed(1)));
+}
+
 /** 월별 배당금 막대 차트 (달을 누르면 아래에 상세 금액 표시) */
 export default function MonthlyChart({ data, year, currentMonth, currency }: MonthlyChartProps) {
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
@@ -33,7 +45,7 @@ export default function MonthlyChart({ data, year, currentMonth, currency }: Mon
     <section>
       <div className="flex items-baseline justify-between mb-2">
         <h2 className="text-section-heading">월별 배당금</h2>
-        <span className="text-[13px] text-dark-text-secondary">{year}년</span>
+        <span className="text-[13px] text-dark-text-secondary">{year}년 · 단위 {currency === 'KRW' ? '만원' : '달러'}</span>
       </div>
 
       <div className="grid grid-cols-12">
@@ -53,7 +65,7 @@ export default function MonthlyChart({ data, year, currentMonth, currency }: Mon
               <span className={`text-[11px] text-center tracking-tighter whitespace-nowrap tabular-nums ${
                 isSelected ? 'font-bold text-dark-text' : 'text-dark-text-secondary'
               }`}>
-                {formatShortAmount(total, currency)}
+                {formatBarAmount(total, currency)}
               </span>
               <span className="flex flex-col-reverse gap-0.5 px-[3px]">
                 {d.items.map((item) => (
