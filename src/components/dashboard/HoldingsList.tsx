@@ -1,12 +1,13 @@
 import { useState, useMemo } from 'react';
 import { useCurrency } from '../../hooks/useCurrency';
-import { formatCurrency, formatNumber } from '../../utils/formatters';
-import type { Holding, Dividend, Currency } from '../../types';
+import { formatNumber, formatPercent } from '../../utils/formatters';
+import type { Holding, Dividend } from '../../types';
 import { calcAnnualYield } from '../../utils/dividendEstimator';
 import { useTaxRates } from '../../hooks/useTaxRates';
 import { afterTaxRateOf } from '../../utils/tax';
-import { isCashTicker } from '../../utils/holdings';
+import { displayName, isCashTicker } from '../../utils/holdings';
 import { useAccountStore } from '../../stores/accountStore';
+import Card from '../common/Card';
 import HoldingEditSheet from '../holdings/HoldingEditSheet';
 import HoldingAddSheet from '../holdings/HoldingAddSheet';
 
@@ -17,24 +18,16 @@ interface HoldingsListProps {
 
 type SortMode = 'value' | 'yield';
 
-const SORT_OPTIONS: { key: SortMode; label: string }[] = [
-  { key: 'value', label: '평가금액순' },
-  { key: 'yield', label: '배당률순' },
-];
-
-const COMPACT_LIMIT = 5;
-
-const MARKET_LABELS: Record<string, { label: string; gradient: string }> = {
-  US: { label: 'US', gradient: 'from-blue-500 to-blue-600' },
-  KR: { label: 'KR', gradient: 'from-emerald-500 to-emerald-600' },
+const SORT_LABELS: Record<SortMode, string> = {
+  value: '평가금액순',
+  yield: '배당률순',
 };
 
-/** 현재가 포맷 (원본 통화 기준) */
-function formatPrice(price: number, currency: Currency): string {
-  return formatCurrency(price, currency);
-}
+/** 접었을 때 보여줄 종목 수 */
+const COLLAPSED_COUNT = 5;
+const PERCENT = 100;
 
-/** 보유 종목 리스트 - 프리미엄 UI */
+/** 보유 종목 목록 (막대는 전체 자산에서 차지하는 비중) */
 export default function HoldingsList({ holdings, dividends }: HoldingsListProps) {
   const { format, convert } = useCurrency();
   const [sortMode, setSortMode] = useState<SortMode>('value');
@@ -42,6 +35,7 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
   const accounts = useAccountStore((s) => s.accounts);
   const [editing, setEditing] = useState<Holding | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
 
   /** 같은 종목이 여러 계좌에 있으면 어느 계좌 것인지 구분할 이름 */
   const accountNameMap = useMemo(() => {
@@ -55,9 +49,12 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
     );
   }, [holdings, accounts]);
 
-  /** 이름 아래 작은 줄: 종목코드 · 수량 · (필요하면) 계좌 이름 */
-  function describe(h: Holding): string {
-    const parts = isCashTicker(h.ticker) ? ['예수금'] : [h.ticker, `${formatNumber(h.quantity)}주`];
+  /** 이름 아래 작은 줄: 수량 · 비중 · (필요하면) 계좌 이름 */
+  function describe(h: Holding, weight: number): string {
+    const parts = [
+      ...(isCashTicker(h.ticker) ? [] : [`${formatNumber(h.quantity)}주`]),
+      `비중 ${weight.toFixed(1)}%`,
+    ];
     const accountName = accountNameMap.get(h.holdingId);
     return (accountName ? [...parts, accountName] : parts).join(' · ');
   }
@@ -89,177 +86,95 @@ export default function HoldingsList({ holdings, dividends }: HoldingsListProps)
 
   if (accounts.length === 0) return null;
 
+  const totalValue = holdings.reduce(
+    (sum, h) => sum + convert(h.currentPrice * h.quantity, h.currency), 0,
+  );
+  const visibleHoldings = isExpanded ? sortedHoldings : sortedHoldings.slice(0, COLLAPSED_COUNT);
+  const nextSort = SORT_LABELS[sortMode === 'value' ? 'yield' : 'value'];
+
   return (
-    <div>
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <h3 className="text-section-heading">
-            보유 종목
-          </h3>
-          <span className="text-xs text-dark-text-muted">
-            {holdings.length}개
-          </span>
+    <section>
+      <div className="flex items-center justify-between mb-1">
+        <h2 className="text-section-heading">보유 종목</h2>
+        <div className="flex items-center">
+          {holdings.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setSortMode(sortMode === 'value' ? 'yield' : 'value')}
+              aria-label={`${SORT_LABELS[sortMode]} 정렬 중, ${nextSort}으로 바꾸기`}
+              className="flex items-center gap-1 min-h-11 px-3 text-sm font-medium text-dark-text-secondary"
+            >
+              {SORT_LABELS[sortMode]}
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 4v16m0 0l-3-3m3 3l3-3M16 20V4m0 0l-3 3m3-3l3 3" />
+              </svg>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setIsAdding(true)}
-            className="min-h-9 px-2 text-xs font-medium text-accent"
+            className="min-h-11 pl-3 text-sm font-semibold text-dark-text"
           >
             + 추가
           </button>
         </div>
-
-        {/* 정렬 토글 */}
-        <div className="flex rounded-lg bg-dark-bg/60 border border-dark-border/50 p-0.5">
-          {SORT_OPTIONS.map((opt) => (
-            <button
-              key={opt.key}
-              onClick={() => setSortMode(opt.key)}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all duration-150 ${
-                sortMode === opt.key
-                  ? 'bg-accent text-white shadow-sm'
-                  : 'text-dark-text-muted hover:text-dark-text-secondary'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
       </div>
 
-      <div className="space-y-2.5">
-        {/* 상위 종목: 풀 카드 스타일 */}
-        {sortedHoldings.slice(0, COMPACT_LIMIT).map((holding, index) => {
-          const evalAmount = holding.currentPrice * holding.quantity;
-          const yieldRate = yieldMap.get(holding.holdingId) || 0;
-          const market = MARKET_LABELS[holding.market] || {
-            label: '??',
-            gradient: 'from-gray-500 to-gray-600',
-          };
-          const isCash = isCashTicker(holding.ticker);
+      {holdings.length > 0 && (
+        <Card className="!py-1 divide-y divide-dark-border">
+          {visibleHoldings.map((holding) => {
+            const weight = totalValue > 0
+              ? (convert(holding.currentPrice * holding.quantity, holding.currency) / totalValue) * PERCENT
+              : 0;
+            const yieldRate = yieldMap.get(holding.holdingId) || 0;
 
-          return (
-            <button
-              type="button"
-              key={holding.holdingId}
-              onClick={() => setEditing(holding)}
-              aria-label={`${holding.name} 수정`}
-              className="group relative block w-full text-left bg-dark-surface rounded-2xl border border-dark-border/60 overflow-hidden hover:border-dark-border hover:shadow-md hover:shadow-black/10 transition-all duration-200"
-              style={{ animationDelay: `${index * 30}ms` }}
-            >
-              {/* 좌측 마켓 인디케이터 바 */}
-              <div
-                className={`absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b ${market.gradient}`}
-              />
-
-              <div className="pl-4 pr-3.5 py-3">
-                <div className="flex items-start justify-between">
-                  {/* 좌: 종목 정보 */}
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    {/* 마켓 뱃지 */}
-                    <div
-                      className={`flex-shrink-0 w-9 h-9 rounded-xl bg-gradient-to-br ${market.gradient} flex items-center justify-center shadow-sm`}
-                    >
-                      <span className="text-[10px] font-bold text-white tracking-tight">
-                        {market.label}
-                      </span>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-dark-text truncate leading-tight">
-                        {holding.name}
-                      </p>
-                      <p className="text-xs text-dark-text-muted mt-0.5 truncate tabular-nums">
-                        {describe(holding)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* 우: 평가금액 + 현재가 */}
-                  <div className="text-right flex-shrink-0 ml-3">
-                    <p className="text-sm font-bold text-dark-text tabular-nums">
-                      {format(evalAmount, holding.currency)}
+            return (
+              <button
+                type="button"
+                key={holding.holdingId}
+                onClick={() => setEditing(holding)}
+                aria-label={`${holding.name} 수정`}
+                className="block w-full text-left pt-2.5 pb-3"
+              >
+                <div className="flex justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[15px] font-bold text-dark-text truncate">
+                      {displayName(holding.ticker, holding.name)}
                     </p>
-                    {!isCash && (
-                      <p className="text-[11px] text-dark-text-muted mt-0.5 tabular-nums">
-                        현재가 {formatPrice(holding.currentPrice, holding.currency)}
-                      </p>
+                    <p className="text-xs text-dark-text-muted truncate tabular-nums">
+                      {describe(holding, weight)}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0 tabular-nums">
+                    <p className="text-[15px] font-bold text-dark-text">
+                      {format(holding.currentPrice * holding.quantity, holding.currency)}
+                    </p>
+                    {yieldRate > 0 && (
+                      <p className="text-xs font-semibold text-dividend">배당률 {formatPercent(yieldRate)}</p>
                     )}
                   </div>
                 </div>
-
-                {/* 하단: 배당수익률 표시 */}
-                {yieldRate > 0 && (
-                  <div className="mt-2.5 pt-2 border-t border-dark-border/40">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <div className="w-2 h-2 rounded-full bg-success animate-pulse" />
-                        <span className="text-sm text-dark-text-muted">배당수익률(세후)</span>
-                      </div>
-                      <span className="text-sm font-extrabold text-success tabular-nums">
-                        {yieldRate.toFixed(2)}%
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
+                <div className="mt-2 h-1 rounded-full bg-dark-border" aria-hidden="true">
+                  <div className="h-full rounded-full bg-dark-text-secondary" style={{ width: `${weight}%` }} />
+                </div>
+              </button>
+            );
+          })}
+          {sortedHoldings.length > COLLAPSED_COUNT && (
+            <button
+              type="button"
+              aria-expanded={isExpanded}
+              onClick={() => setIsExpanded(!isExpanded)}
+              className="w-full min-h-12 text-sm font-semibold text-dark-text"
+            >
+              {isExpanded ? '접기' : `전체 ${sortedHoldings.length}개 보기`}
             </button>
-          );
-        })}
-
-        {/* 나머지 종목: 컴팩트 스타일 */}
-        {sortedHoldings.length > COMPACT_LIMIT && (
-          <div className="rounded-2xl border border-dark-border/40 overflow-hidden divide-y divide-dark-border/30">
-            {sortedHoldings.slice(COMPACT_LIMIT).map((holding) => {
-              const evalAmount = holding.currentPrice * holding.quantity;
-              const yieldRate = yieldMap.get(holding.holdingId) || 0;
-              const market = MARKET_LABELS[holding.market] || {
-                label: '??',
-                gradient: 'from-gray-500 to-gray-600',
-              };
-
-              return (
-                <button
-                  type="button"
-                  key={holding.holdingId}
-                  onClick={() => setEditing(holding)}
-                  aria-label={`${holding.name} 수정`}
-                  className="flex w-full text-left items-center justify-between px-3 py-2 bg-dark-surface/60 hover:bg-dark-surface transition-colors"
-                >
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <div
-                      className={`flex-shrink-0 w-6 h-6 rounded-lg bg-gradient-to-br ${market.gradient} flex items-center justify-center`}
-                    >
-                      <span className="text-[8px] font-bold text-white">
-                        {market.label}
-                      </span>
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-medium text-dark-text truncate">
-                        {holding.name}
-                      </p>
-                      <p className="text-[11px] text-dark-text-muted truncate tabular-nums">
-                        {describe(holding)}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="text-right ml-2 flex-shrink-0 tabular-nums">
-                    <p className="text-xs font-semibold text-dark-text">
-                      {format(evalAmount, holding.currency)}
-                    </p>
-                    {yieldRate > 0 && (
-                      <p className="text-[11px] font-semibold text-success">
-                        {yieldRate.toFixed(2)}%
-                      </p>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
+          )}
+        </Card>
+      )}
 
       {editing && <HoldingEditSheet holding={editing} onClose={() => setEditing(null)} />}
       {isAdding && <HoldingAddSheet onClose={() => setIsAdding(false)} />}
-    </div>
+    </section>
   );
 }

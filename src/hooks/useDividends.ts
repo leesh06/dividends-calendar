@@ -20,7 +20,7 @@ interface UseDividendsReturn {
 }
 
 /** 캘린더에 찍히는 날짜: payDate 우선, 없으면 exDate */
-function displayDateOf(div: Dividend): Date {
+export function displayDateOf(div: Dividend): Date {
   return new Date(div.payDate || div.exDate);
 }
 

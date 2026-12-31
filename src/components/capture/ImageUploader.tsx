@@ -37,11 +37,12 @@ export default function ImageUploader({ onImageSelect, previews, onRemove }: Ima
                 />
                 <button
                   onClick={() => onRemove(i)}
-                  className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-red-500 text-white text-xs flex items-center justify-center"
+                  aria-label={`캡처 ${i + 1} 빼기`}
+                  className="absolute top-0 right-0 w-11 h-11 flex items-start justify-end p-1"
                 >
-                  ×
+                  <span className="w-6 h-6 rounded-full bg-red-600 text-white text-sm flex items-center justify-center">×</span>
                 </button>
-                <span className="absolute bottom-0.5 left-0.5 bg-dark-bg/80 text-dark-text text-[10px] px-1 rounded">
+                <span className="absolute bottom-0.5 left-0.5 bg-dark-bg/80 text-dark-text text-xs px-1 rounded">
                   {i + 1}
                 </span>
               </div>
@@ -63,7 +64,7 @@ export default function ImageUploader({ onImageSelect, previews, onRemove }: Ima
           <p className="text-xs text-dark-text-muted mt-1">
             여러 장 선택 가능 (종목 목록 + 예수금 등)
           </p>
-          <p className="text-[11px] text-dark-text-muted mt-3">
+          <p className="text-xs text-dark-text-muted mt-3">
             JPG, PNG 지원
           </p>
         </div>
@@ -72,13 +73,13 @@ export default function ImageUploader({ onImageSelect, previews, onRemove }: Ima
       <div className="flex gap-2 mt-2">
         <button
           onClick={() => fileRef.current?.click()}
-          className="flex-1 py-2.5 rounded-xl bg-accent text-white text-sm font-medium hover:bg-accent-light transition-colors"
+          className="flex-1 min-h-11 rounded-xl bg-accent text-on-accent text-sm font-semibold"
         >
           {hasImages ? '+ 추가 선택' : '파일 선택'}
         </button>
         <button
           onClick={() => cameraRef.current?.click()}
-          className="flex-1 py-2.5 rounded-xl bg-dark-border text-dark-text text-sm font-medium hover:bg-dark-text-muted/30 transition-colors"
+          className="flex-1 min-h-11 rounded-xl bg-dark-border text-dark-text text-sm font-medium hover:bg-dark-text-muted/30 transition-colors"
         >
           카메라 촬영
         </button>

@@ -50,10 +50,8 @@ export const useAccountStore = create<AccountState>((set) => ({
       const allIds = state.accounts.map((a) => a.accountId);
       let ids = state.selectedAccountIds;
 
-      // 전체 선택 상태에서 하나를 끄면 → 나머지만 선택
-      if (ids.length === 0) {
-        ids = allIds.filter((id) => id !== accountId);
-      } else if (ids.includes(accountId)) {
+      // 전체 상태(빈 배열)에서 누르면 그 계좌만, 마지막 하나를 끄면 다시 전체
+      if (ids.includes(accountId)) {
         ids = ids.filter((id) => id !== accountId);
       } else {
         ids = [...ids, accountId];

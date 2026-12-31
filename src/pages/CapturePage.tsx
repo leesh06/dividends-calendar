@@ -459,7 +459,7 @@ export default function CapturePage() {
               <label className="text-xs text-dark-text-muted">저장할 계좌</label>
               <button
                 onClick={() => setShowAddAccount(!showAddAccount)}
-                className="text-xs text-accent font-medium"
+                className="min-h-11 px-2 -mr-2 text-sm text-accent font-semibold"
               >
                 {showAddAccount ? '취소' : '+ 새 계좌'}
               </button>
@@ -484,13 +484,13 @@ export default function CapturePage() {
                 <div className="flex gap-2">
                   <button
                     onClick={() => setNewCurrency('USD')}
-                    className={`flex-1 py-1.5 rounded-lg text-sm font-medium ${newCurrency === 'USD' ? 'bg-accent text-white' : 'bg-dark-bg text-dark-text-muted border border-dark-border'}`}
+                    className={`flex-1 min-h-11 rounded-lg text-sm font-medium ${newCurrency === 'USD' ? 'bg-accent text-on-accent' : 'bg-dark-bg text-dark-text-muted border border-dark-border'}`}
                   >
                     USD (달러)
                   </button>
                   <button
                     onClick={() => setNewCurrency('KRW')}
-                    className={`flex-1 py-1.5 rounded-lg text-sm font-medium ${newCurrency === 'KRW' ? 'bg-accent text-white' : 'bg-dark-bg text-dark-text-muted border border-dark-border'}`}
+                    className={`flex-1 min-h-11 rounded-lg text-sm font-medium ${newCurrency === 'KRW' ? 'bg-accent text-on-accent' : 'bg-dark-bg text-dark-text-muted border border-dark-border'}`}
                   >
                     KRW (원화)
                   </button>
@@ -498,7 +498,7 @@ export default function CapturePage() {
                 <button
                   onClick={handleAddAccount}
                   disabled={!newAccountName || !newBroker}
-                  className="w-full py-2 rounded-xl bg-green-600 text-white text-sm font-medium disabled:opacity-40"
+                  className="w-full min-h-11 rounded-xl bg-accent text-on-accent text-sm font-medium disabled:opacity-40"
                 >
                   계좌 추가
                 </button>
@@ -524,7 +524,7 @@ export default function CapturePage() {
               <button
                 onClick={handleSave}
                 disabled={!selectedAccountId || status === 'saving' || (result?.holdings.some((h) => h.ticker === 'UNKNOWN') ?? false)}
-                className="w-full py-2.5 rounded-xl bg-accent text-white text-sm font-medium disabled:opacity-40 hover:bg-accent/90 transition-colors"
+                className="w-full min-h-11 rounded-xl bg-accent text-on-accent text-sm font-medium disabled:opacity-40 "
               >
                 {status === 'saving' ? '저장 중...' : result?.holdings.some((h) => h.ticker === 'UNKNOWN') ? '종목코드를 입력해주세요' : '시트에 저장'}
               </button>
@@ -557,7 +557,7 @@ export default function CapturePage() {
       {previews.length > 0 && (
         <button
           onClick={handleReset}
-          className="w-full py-2.5 rounded-xl bg-dark-border text-dark-text-secondary text-sm font-medium hover:bg-dark-text-muted/30 transition-colors"
+          className="w-full min-h-11 rounded-xl bg-dark-border text-dark-text-secondary text-sm font-medium hover:bg-dark-text-muted/30 transition-colors"
         >
           초기화
         </button>

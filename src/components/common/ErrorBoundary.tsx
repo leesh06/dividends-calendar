@@ -34,7 +34,7 @@ export default class ErrorBoundary extends Component<Props, State> {
           </p>
           <button
             onClick={this.handleReset}
-            className="px-4 py-2 rounded-xl bg-accent text-white text-sm font-medium"
+            className="px-4 min-h-11 rounded-xl bg-accent text-on-accent text-sm font-medium"
           >
             다시 시도
           </button>

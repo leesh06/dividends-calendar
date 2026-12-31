@@ -4,6 +4,7 @@ import { useDataStore } from '../../stores/dataStore';
 import type { HoldingChanges } from '../../stores/dataStore';
 import { useSubmit } from '../../hooks/useSubmit';
 import { formatNumericInput, isCashTicker, parseNumericInput } from '../../utils/holdings';
+import { formatCurrency } from '../../utils/formatters';
 import type { Holding } from '../../types';
 import BottomSheet from '../common/BottomSheet';
 import CashForm from './CashForm';
@@ -28,7 +29,10 @@ export default function HoldingEditSheet({ holding, onClose }: HoldingEditSheetP
   return (
     <BottomSheet
       title={holding.name}
-      subtitle={[accountName, isCash ? '' : holding.ticker].filter(Boolean).join(' · ')}
+      subtitle={[
+        accountName,
+        ...(isCash ? [] : [holding.ticker, `현재가 ${formatCurrency(holding.currentPrice, holding.currency)}`]),
+      ].filter(Boolean).join(' · ')}
       locked={isSaving}
       onClose={onClose}
     >
@@ -90,7 +94,7 @@ function StockEditForm({ holding, isSaving, submit }: StockEditFormProps) {
         />
       </div>
       {quantity === 0 && (
-        <p className="text-xs text-warm">모두 팔았다면 아래 "종목 삭제"를 눌러주세요.</p>
+        <p className="text-xs text-dark-text-secondary">모두 팔았다면 아래 "종목 삭제"를 눌러주세요.</p>
       )}
       <SaveButton isSaving={isSaving} disabled={!quantity || !isChanged} />
 

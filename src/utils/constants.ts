@@ -1,18 +1,6 @@
 /** GAS 웹앱 URL (환경변수에서 가져옴) */
 export const GAS_WEB_APP_URL = import.meta.env.VITE_GAS_WEB_APP_URL || '';
 
-/** 배당 뱃지 색상 */
-export const BADGE_COLORS = {
-  US: '#3B82F6',
-  KR: '#10B981',
-} as const;
-
-/** 배당 상태별 opacity */
-export const STATUS_OPACITY = {
-  actual: 1,
-  estimated: 0.5,
-} as const;
-
 /** 하단 네비게이션 탭 정보 */
 export const NAV_TABS = [
   { path: '/', label: '홈', icon: 'home' },

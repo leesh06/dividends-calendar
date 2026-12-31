@@ -4,30 +4,27 @@ import { useCurrency } from '../hooks/useCurrency';
 import { useHoldings } from '../hooks/useHoldings';
 import { useDividends } from '../hooks/useDividends';
 import { useExchangeRate } from '../hooks/useExchangeRate';
+import { useUpcomingDividends } from '../hooks/useUpcomingDividends';
 import AccountSelector from '../components/dashboard/AccountSelector';
 import SummaryCard from '../components/dashboard/SummaryCard';
 import MonthlyChart from '../components/dashboard/MonthlyChart';
 import type { MonthlyDividendData } from '../components/dashboard/MonthlyChart';
-import PortfolioChart from '../components/dashboard/PortfolioChart';
-import type { PortfolioItem } from '../components/dashboard/PortfolioChart';
+import UpcomingDividends from '../components/dashboard/UpcomingDividends';
 import HoldingsList from '../components/dashboard/HoldingsList';
 import Spinner from '../components/common/Spinner';
 import EmptyState from '../components/common/EmptyState';
-import { formatCurrency, formatDividendStatus, sumByStatusLabel } from '../utils/formatters';
+import { formatDividendStatus, sumAmounts, sumByStatusLabel } from '../utils/formatters';
 import { MONTH_LABELS } from '../utils/constants';
 import { useTaxRates } from '../hooks/useTaxRates';
 import { buildNetQuantityMap } from '../utils/tax';
-import type { Currency, Dividend, DividendStatus } from '../types';
+import type { Currency, Dividend } from '../types';
 
 const MONTHS_IN_YEAR = 12;
 const PERCENT = 100;
 /** ISO 문자열에서 날짜(yyyy-MM-dd) 부분 길이 */
 const ISO_DATE_LENGTH = 10;
-
-const PORTFOLIO_COLORS = [
-  '#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6',
-  '#06B6D4', '#F97316', '#EC4899', '#14B8A6', '#6366F1',
-];
+/** 홈에 보여줄 다음 배당 수 */
+const UPCOMING_COUNT = 3;
 
 /** 배당 목록의 세후 합계 (주당 배당금 × 세후 환산 수량, 표시 통화 기준) */
 function sumNetDividends(
@@ -47,9 +44,9 @@ function isInMonth(d: Dividend, month: number): boolean {
 }
 
 export default function DashboardPage() {
-  const { accounts, selectedAccountIds } = useAccountStore();
-  const { currentCurrency, toggle, convert } = useCurrency();
-  const { rate } = useExchangeRate();
+  const { selectedAccountIds } = useAccountStore();
+  const { currentCurrency, convert } = useCurrency();
+  useExchangeRate(); // 앱을 열 때 환율 갱신
 
   const now = new Date();
   const currentMonth = now.getMonth() + 1;
@@ -72,74 +69,29 @@ export default function DashboardPage() {
     }, 0);
   }, [holdings, convert]);
 
-  const lastYear = now.getFullYear() - 1;
-
-  /** 월별 차트 데이터 (주당배당금 × 보유수량) + 작년 동월 비교 */
-  const monthlyData: MonthlyDividendData[] = useMemo(() => {
-    const lastYearActual = allDividends.filter(
-      (d) => new Date(d.exDate).getFullYear() === lastYear && d.status === 'actual',
-    );
-    const result: MonthlyDividendData[] = [];
-    for (let m = 1; m <= MONTHS_IN_YEAR; m++) {
-      const inMonth = dividends.filter((d) => isInMonth(d, m));
-      const sumByStatus = (status: DividendStatus) => sumNetDividends(
-        inMonth.filter((d) => d.status === status), netQuantity, convert,
-      );
-      result.push({
-        month: m,
-        actual: sumByStatus('actual'),
-        estimated: sumByStatus('estimated'),
-        // 작년 동월 배당 (현재 보유수량 기준)
-        lastYear: sumNetDividends(
-          lastYearActual.filter((d) => isInMonth(d, m)), netQuantity, convert,
-        ),
-      });
-    }
-    return result;
-  }, [dividends, allDividends, netQuantity, convert, lastYear]);
+  /** 월별 차트 데이터 (주당배당금 × 보유수량) */
+  const monthlyData: MonthlyDividendData[] = useMemo(
+    () => Array.from({ length: MONTHS_IN_YEAR }, (_, i) => ({
+      month: i + 1,
+      items: sumByStatusLabel(
+        dividends
+          .filter((d) => isInMonth(d, i + 1))
+          .map((d) => ({
+            label: formatDividendStatus(d.status, d.exDate.slice(0, ISO_DATE_LENGTH)),
+            amount: sumNetDividends([d], netQuantity, convert),
+          })),
+      ),
+    })),
+    [dividends, netQuantity, convert],
+  );
 
   /** 연간 배당금 합계 (월별 차트와 동일 데이터 사용) */
-  const annualDividend = useMemo(() => {
-    return monthlyData.reduce((sum, m) => sum + m.actual + m.estimated, 0);
-  }, [monthlyData]);
+  const annualDividend = monthlyData.reduce((sum, m) => sum + sumAmounts(m.items), 0);
 
-  /** 이번 달 배당을 확정/금액 확인 중/예상으로 구분 */
-  const monthlyBreakdown = useMemo(() => sumByStatusLabel(
-    dividends
-      .filter((d) => isInMonth(d, currentMonth))
-      .map((d) => ({
-        label: formatDividendStatus(d.status, d.exDate.slice(0, ISO_DATE_LENGTH)),
-        amount: sumNetDividends([d], netQuantity, convert),
-      })),
-  ), [dividends, currentMonth, netQuantity, convert]);
-
-  /** 일부 계좌만 선택했을 때 어느 계좌 기준인지 표시 */
-  const accountLabel = selectedAccountIds.length > 0
-    ? accounts
-      .filter((a) => selectedAccountIds.includes(a.accountId))
-      .map((a) => a.accountName)
-      .join(', ')
-    : null;
+  const upcoming = useUpcomingDividends(holdings, netQuantity, UPCOMING_COUNT);
 
   /** 배당률 */
   const dividendYield = totalAsset > 0 ? (annualDividend / totalAsset) * PERCENT : 0;
-
-  /** 포트폴리오 차트 데이터 (비중 높은 순 정렬) */
-  const portfolioData: PortfolioItem[] = useMemo(() => {
-    return holdings
-      .map((h) => ({
-        name: h.name,
-        ticker: h.ticker,
-        value: convert(h.currentPrice * h.quantity, h.currency),
-        color: '',
-      }))
-      .filter((p) => p.value > 0)
-      .sort((a, b) => b.value - a.value)
-      .map((p, idx) => ({
-        ...p,
-        color: PORTFOLIO_COLORS[idx % PORTFOLIO_COLORS.length],
-      }));
-  }, [holdings, convert]);
 
   if (isLoading) {
     return (
@@ -156,7 +108,7 @@ export default function DashboardPage() {
         <EmptyState title="데이터를 불러오지 못했습니다" description={error} />
         <button
           onClick={refetch}
-          className="w-full py-2.5 rounded-xl bg-accent text-white text-sm font-medium"
+          className="w-full min-h-11 rounded-xl bg-accent text-on-accent text-sm font-semibold"
         >
           다시 시도
         </button>
@@ -164,59 +116,44 @@ export default function DashboardPage() {
     );
   }
 
-  return (
-    <div className="px-4 py-5 space-y-5">
-      {/* 배당 요약 */}
-      <SummaryCard
-        monthlyBreakdown={monthlyBreakdown}
-        annualDividend={annualDividend}
-        dividendYield={dividendYield}
-        currency={currentCurrency}
-        monthLabel={MONTH_LABELS[currentMonth - 1]}
-        accountLabel={accountLabel}
-        onToggleCurrency={toggle}
-      />
-
-      {/* 월별 배당 차트 */}
-      <MonthlyChart
-        data={monthlyData}
-        currentMonth={currentMonth}
-        currency={currentCurrency}
-      />
-
-      {/* 총 자산 */}
-      <div className="flex items-center justify-between rounded-2xl bg-gradient-to-br from-warm/10 via-dark-surface to-dark-surface border border-warm/10 p-4">
-        <div>
-          <p className="text-section-heading">총 자산</p>
-          {rate > 0 && (
-            <p className="text-xs text-dark-text-muted mt-1">
-              $1 = ₩{rate.toLocaleString()}
-            </p>
-          )}
-        </div>
-        <p className="text-xl font-extrabold text-warm tabular-nums">
-          {formatCurrency(totalAsset, currentCurrency)}
-        </p>
-      </div>
-
-      {/* 계좌 선택 */}
-      <AccountSelector allHoldings={allHoldingsData} />
-
-      {/* 포트폴리오 도넛 차트 */}
-      {portfolioData.length > 0 ? (
-        <PortfolioChart data={portfolioData} currency={currentCurrency} />
-      ) : (
+  if (holdings.length === 0) {
+    return (
+      <div className="px-4 py-5 space-y-7">
+        <AccountSelector allHoldings={allHoldingsData} />
         <EmptyState
           title="보유 종목이 없습니다"
           description="캡처 탭에서 증권사 스크린샷을 업로드하세요"
         />
+        <HoldingsList holdings={holdings} dividends={allDividends} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="px-4 py-5 space-y-7">
+      <AccountSelector allHoldings={allHoldingsData} />
+
+      <SummaryCard
+        monthlyBreakdown={monthlyData[currentMonth - 1].items}
+        annualDividend={annualDividend}
+        dividendYield={dividendYield}
+        totalAsset={totalAsset}
+        currency={currentCurrency}
+        monthLabel={MONTH_LABELS[currentMonth - 1]}
+      />
+
+      {upcoming.length > 0 && (
+        <UpcomingDividends items={upcoming} currency={currentCurrency} />
       )}
 
-      {/* 보유 종목 리스트 */}
-      <HoldingsList
-        holdings={holdings}
-        dividends={allDividends}
+      <MonthlyChart
+        data={monthlyData}
+        year={now.getFullYear()}
+        currentMonth={currentMonth}
+        currency={currentCurrency}
       />
+
+      <HoldingsList holdings={holdings} dividends={allDividends} />
     </div>
   );
 }

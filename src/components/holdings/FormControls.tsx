@@ -52,8 +52,8 @@ export function Segmented<T extends string>({ options, value, onChange }: Segmen
           type="button"
           aria-pressed={value === opt.key}
           onClick={() => onChange(opt.key)}
-          className={`flex-1 min-h-10 rounded-lg text-sm font-medium transition-colors ${
-            value === opt.key ? 'bg-accent text-white' : 'text-dark-text-secondary'
+          className={`flex-1 min-h-11 rounded-lg text-sm font-medium transition-colors ${
+            value === opt.key ? 'bg-accent text-on-accent' : 'text-dark-text-secondary'
           }`}
         >
           {opt.label}
@@ -75,7 +75,7 @@ export function SaveButton({ isSaving, disabled, label = '저장' }: SaveButtonP
     <button
       type="submit"
       disabled={disabled || isSaving}
-      className="w-full min-h-12 rounded-xl bg-accent text-white text-sm font-semibold disabled:opacity-40"
+      className="w-full min-h-12 rounded-xl bg-accent text-on-accent text-sm font-semibold disabled:opacity-40"
     >
       {isSaving ? '저장 중...' : label}
     </button>

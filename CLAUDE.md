@@ -15,7 +15,7 @@ npm run preview   # 빌드 결과 프리뷰
 ```
 
 ## 기술 스택
-- **Frontend**: React 19 + TypeScript + Vite 8 + Tailwind CSS 4 + Zustand + Recharts
+- **Frontend**: React 19 + TypeScript + Vite 8 + Tailwind CSS 4 + Zustand
 - **Backend/DB**: Google Sheets + Google Apps Script (웹앱)
 - **캡처 분석**: OpenAI GPT-5.4-mini (GAS에서 호출, `max_completion_tokens` 사용)
 - **배당/현재가/환율**: Yahoo Finance (GAS에서 호출)
@@ -33,7 +33,7 @@ Google Sheets (DB) ←→ GAS (API 서버) ←→ React 앱 (Frontend)
 
 ### Frontend 구조
 - **pages/**: 4개 페이지 (Dashboard, Calendar, Capture, Settings)
-- **hooks/**: 스토어 데이터를 읽어 계좌 필터링·배당 계산만 담당 (직접 fetch 안 함). `useTaxRates`는 계좌별 세후 비율
+- **hooks/**: 스토어 데이터를 읽어 계좌 필터링·배당 계산만 담당 (직접 fetch 안 함). `useTaxRates`는 계좌별 세후 비율, `useUpcomingDividends`는 홈의 다음 배당(연말에도 비지 않게 내년 예상 포함)
 - **stores/**: Zustand. `dataStore`(보유종목·배당·설정을 앱 실행 시 `getAll` 1회로 받아 전 페이지 공유 + localStorage에 저장해 다음 실행 때 즉시 표시), `accountStore`(계좌 선택), `currencyStore`(KRW/USD 토글 + 환율)
 - **components/holdings/**: 홈의 보유 종목을 누르면 열리는 수정 창과 직접 추가 창 (수량·단가·삭제·예수금 입출금). 저장은 `dataStore`의 `editHolding`/`addHolding`/`removeHolding` 사용
 - **services/sheetsApi.ts**: GAS 통신 레이어. `gasGet`/`gasPost` 헬퍼 + `normalizeHoldings`/`normalizeDividends`로 데이터 정규화
@@ -68,6 +68,10 @@ VITE_GAS_WEB_APP_URL=https://script.google.com/macros/s/.../exec
 ## 스타일 컨벤션
 - Tailwind CSS 4 (`@theme` 블록으로 커스텀 색상 정의, `src/index.css`)
 - 다크 테마 전용: `dark-bg`, `dark-surface`, `dark-border`, `dark-text`, `dark-text-secondary`, `dark-text-muted`
+- **색 규칙**: 골드(`dividend`)는 배당금·배당률에만 사용. 버튼·선택 표시는 흰색(`bg-accent text-on-accent`), 총 자산 등 나머지 금액은 흰색 글자
+- **배당 상태는 색이 아니라 모양으로 구분** (홈·캘린더 공통, `utils/statusStyles.ts`): 확정=채움, 금액 확인 중=옅은 채움+실선, 예상=점선. 글자로도 함께 표시
+- 글씨는 12px 이상(월별 차트 막대 위 숫자만 11px), 누르는 영역은 높이 44px(`min-h-11`) 이상
+- 월별 차트는 라이브러리 없이 직접 그림 (`MonthlyChart.tsx`)
 - 금액 표시: `tabular-nums` 클래스 필수, `formatCurrency`/`useCurrency` 사용
 - 카드: `Card` 컴포넌트 (bg-dark-surface, rounded-2xl, border)
 

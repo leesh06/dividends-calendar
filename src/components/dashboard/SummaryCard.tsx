@@ -1,101 +1,75 @@
-import Card from '../common/Card';
-import { formatCurrency, formatPercent, STATUS_LABELS } from '../../utils/formatters';
+import { formatCurrency, formatPercent, sumAmounts } from '../../utils/formatters';
 import type { StatusAmount } from '../../utils/formatters';
+import { STATUS_STYLES } from '../../utils/statusStyles';
 import type { Currency } from '../../types';
+import CurrencyToggle from '../common/CurrencyToggle';
+import StatusBreakdown from '../common/StatusBreakdown';
 
 interface SummaryCardProps {
   /** 이번 달 배당 (확정/금액 확인 중/예상별) */
   monthlyBreakdown: StatusAmount[];
   annualDividend: number;
   dividendYield: number;
+  totalAsset: number;
   currency: Currency;
   monthLabel: string;
-  /** 일부 계좌만 선택했을 때 표시할 계좌 이름 */
-  accountLabel: string | null;
-  onToggleCurrency: () => void;
 }
 
-const PERCENT = 100;
+/** 이보다 긴 금액은 통화 선택 버튼과 겹치지 않게 글씨를 줄임 */
+const LONG_AMOUNT_LENGTH = 9;
 
-/** 확정은 진하게, 나머지는 연하게 (월별 차트와 같은 규칙) */
-function segmentColor(label: string): string {
-  return label === STATUS_LABELS.actual ? 'bg-accent' : 'bg-accent/35';
-}
+/** 배당 요약 (이번 달을 크게, 연간·배당률·총 자산은 아래에) */
+export default function SummaryCard({
+  monthlyBreakdown, annualDividend, dividendYield, totalAsset, currency, monthLabel,
+}: SummaryCardProps) {
+  const total = sumAmounts(monthlyBreakdown);
+  const totalText = formatCurrency(total, currency);
+  const metrics = [
+    { label: '올해 배당', value: formatCurrency(annualDividend, currency) },
+    { label: '배당률', value: formatPercent(dividendYield) },
+    { label: '총 자산', value: formatCurrency(totalAsset, currency) },
+  ];
 
-/** 확정/확인 중 비율 막대 + 금액 */
-function StatusBreakdown({ items, total, currency }: {
-  items: StatusAmount[];
-  total: number;
-  currency: Currency;
-}) {
-  if (total <= 0) return null;
   return (
-    <div className="mt-3">
-      <div className="flex h-2 gap-0.5 rounded-full overflow-hidden">
-        {items.map((item) => (
-          <div
-            key={item.label}
-            className={segmentColor(item.label)}
-            style={{ width: `${(item.amount / total) * PERCENT}%` }}
-          />
-        ))}
+    <section className="space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[15px] font-semibold text-dark-text-secondary">{monthLabel} 배당 (세후)</h1>
+          <p className={`font-extrabold tracking-tighter leading-tight text-dividend tabular-nums ${
+            totalText.length > LONG_AMOUNT_LENGTH ? 'text-[2rem]' : 'text-[2.75rem]'
+          }`}>
+            {totalText}
+          </p>
+        </div>
+        <CurrencyToggle />
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2">
-        {items.map((item) => (
-          <div key={item.label} className="flex items-center gap-1.5 text-xs">
-            <span className={`w-2 h-2 rounded-full ${segmentColor(item.label)}`} />
-            <span className="text-dark-text-secondary">{item.label}</span>
-            <span className="font-semibold text-dark-text tabular-nums">
-              {formatCurrency(item.amount, currency)}
-            </span>
+
+      {total > 0 && (
+        <>
+          <div className="flex h-3.5 gap-[3px]">
+            {monthlyBreakdown.map((item) => (
+              <div
+                key={item.label}
+                className={`rounded min-w-1.5 ${STATUS_STYLES[item.label]}`}
+                style={{ flexGrow: item.amount, flexBasis: 0 }}
+              />
+            ))}
+          </div>
+          <StatusBreakdown items={monthlyBreakdown} currency={currency} />
+        </>
+      )}
+
+      <dl className="flex justify-between gap-3 pt-4 border-t border-dark-border">
+        {metrics.map((m) => (
+          <div key={m.label}>
+            <dt className="text-[13px] text-dark-text-muted">{m.label}</dt>
+            <dd className="text-base font-bold text-dark-text tabular-nums whitespace-nowrap">{m.value}</dd>
           </div>
         ))}
-      </div>
-    </div>
-  );
-}
-
-/** 하단 보조 지표 (연간 배당, 배당률) */
-function SubMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-dark-text-muted">{label}</p>
-      <p className="text-money-md text-dark-text mt-0.5">{value}</p>
-    </div>
-  );
-}
-
-/** 배당 요약 카드 (이번 달을 크게, 연간·배당률은 아래에) */
-export default function SummaryCard({
-  monthlyBreakdown, annualDividend, dividendYield,
-  currency, monthLabel, accountLabel, onToggleCurrency,
-}: SummaryCardProps) {
-  const total = monthlyBreakdown.reduce((sum, item) => sum + item.amount, 0);
-
-  return (
-    <Card className="bg-gradient-to-br from-accent/10 to-transparent">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-section-heading mb-1">
-            {monthLabel} 배당 (세후){accountLabel && ` · ${accountLabel}`}
-          </p>
-          <p className="text-money-lg text-accent-light">{formatCurrency(total, currency)}</p>
-        </div>
-        <button
-          onClick={onToggleCurrency}
-          className="px-4 py-2 rounded-xl bg-dark-bg/60 border border-dark-border text-xs font-bold text-dark-text-secondary hover:text-dark-text transition-colors"
-        >
-          {currency}
-        </button>
-      </div>
-      <StatusBreakdown items={monthlyBreakdown} total={total} currency={currency} />
-      <div className="grid grid-cols-2 gap-3 mt-4 pt-3 border-t border-dark-border/60">
-        <SubMetric label="연간 배당" value={formatCurrency(annualDividend, currency)} />
-        <SubMetric label="배당률" value={formatPercent(dividendYield)} />
-      </div>
-      <p className="text-[11px] text-dark-text-muted mt-3">
-        배당락일 기준이에요. 실제 입금은 며칠 늦어 다음 달에 들어올 수 있어요.
+      </dl>
+      <p className="text-xs text-dark-text-muted">
+        배당락일 기준이라 실제 입금은 다음 달에 될 수도 있어요.
       </p>
-    </Card>
+    </section>
   );
 }
